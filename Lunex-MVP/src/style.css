@@ -379,3 +379,7 @@ button:disabled{cursor:not-allowed}
 @media(max-width:620px){
   .header-actions .icon-btn.chat-wallpaper-btn{display:inline-grid}
 }
+
+/* Modal surfaces must sit above the fixed mobile tab bar. */
+.settings-backdrop{z-index:45}
+.settings-backdrop.profile-backdrop{z-index:46}
