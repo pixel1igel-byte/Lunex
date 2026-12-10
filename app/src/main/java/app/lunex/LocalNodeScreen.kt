@@ -362,8 +362,9 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
                         localVideoTrack?.let { Text("Твоё видео", fontWeight = FontWeight.SemiBold); CallVideoPreview(it, callManager, true) }
                         remoteVideoTrack?.let { Text("Видео собеседника", fontWeight = FontWeight.SemiBold); CallVideoPreview(it, callManager, false) }
                     }
-                    LunexVerticalScrollbar(callDialogScrollState, Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
                 }
+                LunexVerticalScrollbar(callDialogScrollState, Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
+            }
             },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
