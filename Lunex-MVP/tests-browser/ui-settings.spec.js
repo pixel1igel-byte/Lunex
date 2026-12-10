@@ -58,8 +58,8 @@ test('mobile account settings, profile editor, chat folders, sorting and per-cha
       await alice.getByRole('button', { name: 'Открыть чат' }).click();
       await expect(alice.locator('.chat-header')).toContainText('Bob UI', { timeout: 15000 });
 
-      await test.step('Sort the chat list', async () => {
-        await alice.getByRole('button', { name: 'Чаты' }).click();
+      await test.step('Sort the already-open chat list', async () => {
+        await expect(alice.getByTestId('chat-sort-select')).toBeVisible();
         await alice.getByTestId('chat-sort-select').selectOption('name');
       });
       await test.step('Assign Bob to the folder and filter by it', async () => {
