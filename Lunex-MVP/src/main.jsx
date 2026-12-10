@@ -5,7 +5,7 @@ import {
   MoonStar, Search, Plus, MessageCircle, Users, Phone, Bell, Settings2, Video, Mic, PhoneOff, PhoneIncoming,
   Hash, Volume2, ChevronDown, Send, Paperclip, Smile, Palette, Image as ImageIcon,
   Type, Sparkles, Download, Upload, RotateCcw, Menu, X, ArrowLeft, Check,
-  SlidersHorizontal, PanelLeftClose, CircleHelp, ShieldCheck, Server, Headphones
+  SlidersHorizontal, PanelLeftClose, CircleHelp, ShieldCheck, Server, Headphones, UserRound, Camera
 } from 'lucide-react';
 import './style.css';
 
@@ -16,6 +16,30 @@ const DEFAULT_THEME = {
   accent: '#b56bff', background: '#100c19', panel: '#191426', wallpaper: '',
   bubbleRadius: 18, fontSize: 14, transparency: 100, blur: 0, animations: true
 };
+const DEFAULT_PROFILE = {
+  bio: '', statusText: '', avatarId: '', avatarUrl: '', bannerId: '', bannerUrl: '',
+  avatarFrame: 'aurora', bannerMotion: 'slow-zoom', profileAccent: '#b56bff'
+};
+const PROFILE_FRAME_OPTIONS = [
+  { id: 'none', label: 'Без рамки', note: 'Чистый минимализм' },
+  { id: 'aurora', label: 'Aurora', note: 'Мягкое свечение' },
+  { id: 'neon', label: 'Neon', note: 'Яркий контур' },
+  { id: 'gold', label: 'Gold', note: 'Тёплый металл' },
+  { id: 'rose', label: 'Rose', note: 'Розовый блеск' },
+  { id: 'ice', label: 'Ice', note: 'Холодный свет' }
+];
+const BANNER_MOTION_OPTIONS = [
+  { id: 'none', label: 'Статика', note: 'Без движения' },
+  { id: 'slow-zoom', label: 'Кинематографично', note: 'Медленный zoom' },
+  { id: 'float', label: 'Плавание', note: 'Мягкое движение' },
+  { id: 'shimmer', label: 'Перелив', note: 'Световой блик' }
+];
+
+function ProfileAvatar({ src, name, frame = 'none', className = 'avatar' }) {
+  return <div className={`${className} avatar-framed frame-${frame || 'none'}`}>
+    {src ? <img src={src} alt={name ? `Аватар ${name}` : 'Аватар профиля'} /> : <span>{(name || '?').trim().slice(0, 1).toUpperCase()}</span>}
+  </div>;
+}
 
 function App() {
   const [user, setUser] = useState('');
@@ -63,6 +87,14 @@ function App() {
   const [dmUsername, setDmUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [profileName, setProfileName] = useState('');
+  const [profile, setProfile] = useState(DEFAULT_PROFILE);
+  const [profileDraft, setProfileDraft] = useState(DEFAULT_PROFILE);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileTab, setProfileTab] = useState('about');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileBusy, setProfileBusy] = useState('');
+  const avatarUploadRef = useRef(null);
+  const bannerUploadRef = useRef(null);
   const bottomRef = useRef(null);
   const fileRef = useRef(null);
   const wallpaperRef = useRef(null);
@@ -98,6 +130,19 @@ function App() {
   }, [userId]);
 
   useEffect(() => {
+    const onProfileUpdated = person => {
+      if (!person?.id) return;
+      setDms(prev => prev.map(item => item.other?.id === person.id ? { ...item, other: person } : item));
+      if (person.id === userId) {
+        setProfile({ ...DEFAULT_PROFILE, ...person });
+        setUser(person.displayName || '');
+      }
+    };
+    socket.on('profile:updated', onProfileUpdated);
+    return () => socket.off('profile:updated', onProfileUpdated);
+  }, [userId]);
+
+  useEffect(() => {
     const onConnect = () => setSocketConnected(true);
     const onDisconnect = () => setSocketConnected(false);
     socket.on('connect', onConnect); socket.on('disconnect', onDisconnect);
@@ -111,7 +156,7 @@ function App() {
     const headers = { Authorization: `Bearer ${token}` };
     fetch(`${API}/api/me`, { headers }).then(r => { if (!r.ok) throw new Error('session'); return r.json(); }).then(data => {
       if (cancelled) return;
-      setUser(data.user.displayName); setUserId(data.user.id); socket.auth = { token }; if (!socket.connected) socket.connect();
+      setUser(data.user.displayName); setUserId(data.user.id); setProfile({ ...DEFAULT_PROFILE, ...data.user }); socket.auth = { token }; if (!socket.connected) socket.connect();
       return fetch(`${API}/api/bootstrap`, { headers }).then(r => r.json()).then(data => {
         if (cancelled) return; setCommunities(data.communities || []);
         const first = data.communities?.[0]; if (first) { setActiveCommunity(first.id); setActiveChannel(first.channels?.[0]?.id || 'general'); }
@@ -458,14 +503,14 @@ function App() {
       const response = await fetch(`${API}/api/auth/${authMode}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await response.json();
       if (!response.ok) { setNotice(data.error || 'Не удалось войти.'); return; }
-      localStorage.setItem('lunex-token', data.token); setToken(data.token); setUser(data.user.displayName); setUserId(data.user.id);
+      localStorage.setItem('lunex-token', data.token); setToken(data.token); setUser(data.user.displayName); setUserId(data.user.id); setProfile({ ...DEFAULT_PROFILE, ...data.user });
       setAuthPassword(''); setAuthLoading(false);
     } catch { setNotice('Сервер недоступен. Запусти Lunex на хостинге или компьютере.'); }
   }
   async function logout() {
     closeCall(true);
     try { await fetch(`${API}/api/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); } catch {}
-    socket.disconnect(); localStorage.removeItem('lunex-token'); setToken(''); setUser(''); setUserId(''); setCommunities([]); setMessages([]); setActiveChannel('');
+    socket.disconnect(); localStorage.removeItem('lunex-token'); setToken(''); setUser(''); setUserId(''); setProfile(DEFAULT_PROFILE); setProfileDraft(DEFAULT_PROFILE); setProfileOpen(false); setCommunities([]); setMessages([]); setActiveChannel('');
   }
   function changeTheme(key, value) { setTheme(prev => ({...prev, [key]: value})); }
   function exportTheme() {
@@ -488,6 +533,72 @@ function App() {
     if (file.size > 4 * 1024 * 1024) { setNotice('Изображение должно быть меньше 4 МБ.'); return; }
     const reader = new FileReader(); reader.onload = () => changeTheme('wallpaper', reader.result); reader.readAsDataURL(file); e.target.value = '';
   }
+  function openProfileEditor() {
+    setProfileDraft({ ...DEFAULT_PROFILE, ...profile });
+    setProfileTab('about');
+    setProfileOpen(true);
+    setSettingsOpen(false);
+  }
+  async function uploadProfileAsset(event, kind) {
+    const file = event.target.files?.[0];
+    const input = event.target;
+    if (!file) return;
+    input.value = '';
+    const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!allowed.includes(file.type)) { setNotice('Выбери JPG, PNG, GIF или WebP.'); return; }
+    if (file.size > 4 * 1024 * 1024) { setNotice('Файл профиля должен быть не больше 4 МБ.'); return; }
+    const scope = kind === 'avatar' ? 'profile-avatar' : 'profile-banner';
+    try {
+      setProfileBusy(kind);
+      const query = new URLSearchParams({ scope, id: userId, name: file.name, type: file.type });
+      const response = await fetch(`${API}/api/uploads?${query}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' },
+        body: file
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Не удалось загрузить изображение.');
+      const mediaUrl = `${API}${data.url || `/api/uploads/${data.id}`}`;
+      setProfileDraft(prev => kind === 'avatar'
+        ? { ...prev, avatarId: data.id, avatarUrl: mediaUrl }
+        : { ...prev, bannerId: data.id, bannerUrl: mediaUrl });
+      setNotice(kind === 'avatar' ? 'Аватар загружен. Сохрани профиль, чтобы применить его.' : 'Обложка загружена. Сохрани профиль, чтобы применить её.');
+    } catch (error) {
+      setNotice(error?.message || 'Не удалось загрузить изображение профиля.');
+    } finally {
+      setProfileBusy('');
+    }
+  }
+  async function saveProfile() {
+    if (!profileDraft.displayName?.trim()) { setNotice('Укажи отображаемое имя.'); return; }
+    try {
+      setProfileSaving(true);
+      const response = await fetch(`${API}/api/profile`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayName: profileDraft.displayName.trim(),
+          bio: profileDraft.bio || '',
+          statusText: profileDraft.statusText || '',
+          avatarId: profileDraft.avatarId || '',
+          bannerId: profileDraft.bannerId || '',
+          avatarFrame: profileDraft.avatarFrame || 'none',
+          bannerMotion: profileDraft.bannerMotion || 'none',
+          profileAccent: profileDraft.profileAccent || '#b56bff'
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Не удалось сохранить профиль.');
+      setProfile({ ...DEFAULT_PROFILE, ...data.user });
+      setUser(data.user.displayName);
+      setProfileOpen(false);
+      setNotice('Профиль обновлён — изменения видны другим пользователям Lunex.');
+    } catch (error) {
+      setNotice(error?.message || 'Не удалось сохранить профиль.');
+    } finally {
+      setProfileSaving(false);
+    }
+  }
 
   if (authLoading) return <div className="login-wrap"><div className="login-card"><div className="brand-mark"><MoonStar size={34}/></div><h1>LUNEX</h1><p>Подключаем защищённую сессию…</p></div></div>;
   if (!user) return <div className="login-wrap"><form className="login-card" onSubmit={login}><div className="brand-mark"><MoonStar size={34}/></div><h1>LUNEX</h1><p>Чаты и сообщества. Твоё пространство.</p><div className="auth-tabs"><button type="button" className={authMode==='login'?'picked':''} onClick={()=>setAuthMode('login')}>Войти</button><button type="button" className={authMode==='register'?'picked':''} onClick={()=>setAuthMode('register')}>Создать аккаунт</button></div><label>Логин</label><input autoComplete="username" required minLength="3" maxLength="24" value={authUsername} onChange={e=>setAuthUsername(e.target.value)} placeholder="например, lunex_user" />{authMode==='register' && <><label>Отображаемое имя</label><input autoComplete="nickname" required maxLength="32" value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Как тебя будут видеть" /></>}<label>Пароль (минимум 10 символов)</label><input type="password" autoComplete={authMode==='register'?'new-password':'current-password'} required minLength={10} maxLength={128} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Пароль" /><button className="primary wide" disabled={!authUsername.trim() || authPassword.length < 10 || (authMode==='register'&&!profileName.trim())}>{authMode==='register'?'Создать аккаунт':'Войти в Lunex'} <span>→</span></button><small>Аккаунты хранятся на сервере Lunex. Используй уникальный пароль.</small></form></div>;
@@ -501,7 +612,9 @@ function App() {
       <button className={`rail-item ${tab==='notifications'?'active':''}`} title="Уведомления" onClick={()=>{setTab('notifications');setDm(null);setMobileNav(false)}}><Bell/>{notifications.some(n=>!n.read)&&<span className="rail-notification-dot"/>}</button>
       <div className="rail-spacer"/>
       <button className="rail-item" title="Настройки" onClick={()=>{setSettingsOpen(true);setMobileNav(false)}}><Settings2/></button>
-      <div className="rail-avatar">{user.slice(0,1).toUpperCase()}</div>
+      <button className="rail-avatar-button" title="Мой профиль" onClick={openProfileEditor}>
+        <ProfileAvatar src={profile.avatarUrl} name={user} frame={profile.avatarFrame} className="rail-avatar"/>
+      </button>
     </aside>
 
     <aside className={`sidebar ${mobileNav ? 'show' : ''}`}>
@@ -510,7 +623,7 @@ function App() {
       <nav className="mobile-tabs" aria-label="Навигация"><button className={tab==='chats'?'active':''} onClick={()=>{setTab('chats');setDm(null);setMobileNav(false)}}><MessageCircle size={16}/>Чаты</button><button className={tab==='communities'?'active':''} onClick={()=>{setTab('communities');setDm(null);setMobileNav(false)}}><Users size={16}/>Сообщества</button><button className={tab==='calls'?'active':''} onClick={()=>{setTab('calls');setDm(null);setMobileNav(false)}}><Phone size={16}/>Звонки</button></nav>
       {tab === 'chats' && <>
         <div className="section-heading"><span>ЛИЧНЫЕ ЧАТЫ</span><button className="tiny-icon" title="Новый личный чат" onClick={()=>setNewDm(true)}><Plus size={15}/></button></div>
-        {visibleDms.map(c=><button key={c.id} className={`dm-row ${dm?.id===c.id?'selected':''}`} onClick={()=>{setDm(c);setActiveChannel('');setMobileNav(false)}}><div className="avatar">{(c.other?.displayName || '?').slice(0,1).toUpperCase()}</div><div className="row-main"><strong>{c.other?.displayName || 'Пользователь'}</strong><span>{c.lastMessage || `@${c.other?.username || ''}`}</span></div><small>{c.time ? new Date(c.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''}</small></button>)}
+        {visibleDms.map(c=><button key={c.id} className={`dm-row ${dm?.id===c.id?'selected':''}`} onClick={()=>{setDm(c);setActiveChannel('');setMobileNav(false)}}><ProfileAvatar src={c.other?.avatarUrl} name={c.other?.displayName || c.other?.username} frame={c.other?.avatarFrame} /><div className="row-main"><strong>{c.other?.displayName || 'Пользователь'}</strong><span>{c.lastMessage || `@${c.other?.username || ''}`}</span></div><small>{c.time ? new Date(c.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''}</small></button>)}
         <div className="section-heading"><span>СООБЩЕСТВА</span><button className="tiny-icon" onClick={()=>setNewCommunity(true)}><Plus size={15}/></button></div>
         {visibleCommunities.map(c=><div key={c.id} className="community-block"><button className={`community-title ${activeCommunity===c.id?'chosen':''}`} onClick={()=>setActiveCommunity(c.id)}><span className="community-icon">{c.name.slice(0,1).toUpperCase()}</span><span>{c.name}</span><ChevronDown size={14}/></button>{(activeCommunity===c.id || tab==='communities') && <>{(c.categories || []).map(category=><div className="channel-category" key={category.id}><div className="category-heading"><span className="category-label">{category.name}</span>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="category-actions"><button title="Переименовать категорию" onClick={()=>renameCategory(category)}>✎</button><button title="Удалить категорию" onClick={()=>deleteCategory(category)}>×</button></span>}</div>{c.channels.filter(ch=>ch.categoryId===category.id).map(ch=><div className="channel-row-wrap" key={ch.id}><button className={`channel-row ${activeChannel===ch.id?'chosen':''}`} onClick={()=>selectChannel(c,ch)}>{ch.type==='voice'?<Volume2 size={15}/>:<Hash size={15}/>}<span>{ch.name}</span></button>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="channel-actions"><button title="Переименовать канал" onClick={()=>renameChannel(ch)}>✎</button><button title="Удалить канал" onClick={()=>deleteChannel(ch)}>×</button></span>}</div>)}</div>)}{c.channels.filter(ch=>!ch.categoryId || !(c.categories || []).some(category=>category.id===ch.categoryId)).map(ch=><div className="channel-row-wrap" key={ch.id}><button className={`channel-row ${activeChannel===ch.id?'chosen':''}`} onClick={()=>selectChannel(c,ch)}>{ch.type==='voice'?<Volume2 size={15}/>:<Hash size={15}/>}<span>{ch.name}</span></button>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="channel-actions"><button title="Переименовать канал" onClick={()=>renameChannel(ch)}>✎</button><button title="Удалить канал" onClick={()=>deleteChannel(ch)}>×</button></span>}</div>)}</>}</div>)}
         {community && <>{community.ownerId && ['owner','admin'].includes(community.myRole) && <><button className="add-channel" onClick={()=>{setNewChannel(true);setChannelCategory('')}}><Plus size={15}/> Добавить канал</button><button className="add-channel" onClick={()=>{setNewCategory(true);setNewName('')}}><Plus size={15}/> Добавить категорию</button><div className="community-tools"><button className="add-channel" onClick={createCommunityInvite}>Пригласить</button><button className="add-channel" onClick={loadCommunityMembers}>Участники</button><button className="add-channel" onClick={renameCommunity}>Переименовать</button>{community.myRole==='owner' && <><button className="add-channel" onClick={openRoleEditor}>Права ролей</button><button className="add-channel" onClick={deleteCommunity}>Удалить сообщество</button></>}{community.myRole!=='owner' && <button className="add-channel" onClick={leaveCommunity}>Выйти из сообщества</button>}</div></>}</>}
@@ -518,11 +631,18 @@ function App() {
       {tab === 'communities' && <div className="community-browser"><div className="section-label">ТВОИ СООБЩЕСТВА</div>{communities.map(c=><button className="browse-card" key={c.id} onClick={()=>{setActiveCommunity(c.id);setTab('chats')}}><div className="community-icon big">{c.name.slice(0,1)}</div><div><strong>{c.name}</strong><p>{c.description}</p><small>{c.channels.length} каналов{c.memberCount == null ? '' : ` · ${c.memberCount} участников`} · {c.myRole || 'участник'}</small></div></button>)}<button className="primary wide" onClick={()=>setNewCommunity(true)}><Plus size={16}/> Создать сообщество</button><button className="secondary wide" onClick={()=>setJoinCommunityOpen(true)}>Присоединиться по приглашению</button></div>}
       {tab === 'calls' && <div className="empty-pane"><Phone/><h3>Звонки</h3><p>Выбери собеседника ниже, чтобы начать аудио- или видеозвонок.</p>{visibleDms.length===0 ? <small>Сначала создай личный чат.</small> : visibleDms.map(c=><div className="call-contact" key={c.id}><div className="avatar">{(c.other?.displayName||'?').slice(0,1).toUpperCase()}</div><div className="row-main"><strong>{c.other?.displayName||'Пользователь'}</strong><span>@{c.other?.username||''}</span></div><button className="icon-btn" title="Голосовой звонок" onClick={()=>{setDm(c);setActiveChannel('');setTab('chats');setNotice('Чат открыт. Нажми на трубку или камеру вверху, чтобы позвонить.')}}><Phone size={18}/></button><button className="icon-btn" title="Видеозвонок" onClick={()=>{setDm(c);setActiveChannel('');setTab('chats');setNotice('Чат открыт. Нажми на трубку или камеру вверху, чтобы позвонить.')}}><Video size={18}/></button></div>)}</div>}
       {tab === 'notifications' && <div className="empty-pane"><Bell/><h3>Уведомления</h3><p>Здесь будут упоминания и события сообществ.</p></div>}
-      <footer className="profile-footer"><div className="avatar self">{user.slice(0,1).toUpperCase()}</div><div className="row-main"><strong>{user}</strong><span>Аккаунт Lunex</span></div><button className="icon-btn" title="Выйти" onClick={logout}><ArrowLeft size={18}/></button><button className="icon-btn" title="Настройки" onClick={()=>setSettingsOpen(true)}><Settings2 size={18}/></button></footer>
+      <footer className="profile-footer">
+        <button className="profile-open" onClick={openProfileEditor} title="Открыть профиль">
+          <ProfileAvatar src={profile.avatarUrl} name={user} frame={profile.avatarFrame} className="avatar self"/>
+          <span className="row-main"><strong>{user}</strong><span>{profile.statusText || 'Мой профиль · настроить'}</span></span>
+        </button>
+        <button className="icon-btn" title="Выйти" onClick={logout}><ArrowLeft size={18}/></button>
+        <button className="icon-btn" title="Настройки" onClick={()=>setSettingsOpen(true)}><Settings2 size={18}/></button>
+      </footer>
     </aside>
 
     <main className="main-pane">
-      {dm ? <><header className="chat-header"><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div className="avatar">{(dm.other?.displayName || '?').slice(0,1).toUpperCase()}</div><div className="channel-meta"><strong>{dm.other?.displayName || 'Личный чат'}</strong><span>@{dm.other?.username || ''} · личная переписка</span></div><div className="header-actions"><button className="icon-btn" title="Голосовой звонок" disabled={callState!=='idle'} onClick={()=>startCall('audio')}><Phone size={19}/></button><button className="icon-btn" title="Видеозвонок" disabled={callState!=='idle'} onClick={()=>startCall('video')}><Video size={19}/></button></div></header><div className="messages">{dmMessages.length===0 && <div className="date-divider"><span>НАЧАЛО ЛИЧНОЙ ПЕРЕПИСКИ</span></div>}{dmMessages.map(m=><article className={`message ${m.userId===userId?'own':''}`} key={m.id}><div className="avatar">{(m.user || '?').slice(0,1).toUpperCase()}</div><div className="message-body"><div className="message-heading"><strong>{m.user}</strong><time>{new Date(m.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time></div><div className="bubble">{m.text}{m.attachment && <button type="button" className="attachment-chip" onClick={()=>downloadAttachment(m.attachment)}><Paperclip size={15}/><span>{m.attachment.name}</span><small>{Math.max(1,Math.round(m.attachment.size/1024))} КБ · скачать</small></button>}</div></div></article>)}<div ref={bottomRef}/></div><form className="composer" onSubmit={sendDm}><button type="button" className="icon-btn attach" title="Прикрепить файл" onClick={()=>attachmentRef.current?.click()}><Paperclip/></button><input value={dmDraft} onChange={e=>setDmDraft(e.target.value)} placeholder={`Сообщение для ${dm.other?.displayName || 'пользователя'}…`} maxLength={4000}/><button className="send-btn" disabled={!dmDraft.trim()} title="Отправить"><Send size={18}/></button></form></> :
+      {dm ? <><header className="chat-header"><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><ProfileAvatar src={dm.other?.avatarUrl} name={dm.other?.displayName || dm.other?.username} frame={dm.other?.avatarFrame}/><div className="channel-meta"><strong>{dm.other?.displayName || 'Личный чат'}</strong><span>@{dm.other?.username || ''} · {dm.other?.statusText || 'личная переписка'}</span></div><div className="header-actions"><button className="icon-btn" title="Голосовой звонок" disabled={callState!=='idle'} onClick={()=>startCall('audio')}><Phone size={19}/></button><button className="icon-btn" title="Видеозвонок" disabled={callState!=='idle'} onClick={()=>startCall('video')}><Video size={19}/></button></div></header><div className="messages">{dmMessages.length===0 && <div className="date-divider"><span>НАЧАЛО ЛИЧНОЙ ПЕРЕПИСКИ</span></div>}{dmMessages.map(m=><article className={`message ${m.userId===userId?'own':''}`} key={m.id}><div className="avatar">{(m.user || '?').slice(0,1).toUpperCase()}</div><div className="message-body"><div className="message-heading"><strong>{m.user}</strong><time>{new Date(m.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time></div><div className="bubble">{m.text}{m.attachment && <button type="button" className="attachment-chip" onClick={()=>downloadAttachment(m.attachment)}><Paperclip size={15}/><span>{m.attachment.name}</span><small>{Math.max(1,Math.round(m.attachment.size/1024))} КБ · скачать</small></button>}</div></div></article>)}<div ref={bottomRef}/></div><form className="composer" onSubmit={sendDm}><button type="button" className="icon-btn attach" title="Прикрепить файл" onClick={()=>attachmentRef.current?.click()}><Paperclip/></button><input value={dmDraft} onChange={e=>setDmDraft(e.target.value)} placeholder={`Сообщение для ${dm.other?.displayName || 'пользователя'}…`} maxLength={4000}/><button className="send-btn" disabled={!dmDraft.trim()} title="Отправить"><Send size={18}/></button></form></> :
       tab === 'communities' ? <div className="directory-page"><header className="directory-heading"><div><span className="eyebrow">LUNEX / ПРОСТРАНСТВА</span><h1>Сообщества</h1><p>Выбери пространство и открой нужный канал.</p></div><button className="primary" onClick={()=>setNewCommunity(true)}><Plus size={16}/> Создать</button></header>{visibleCommunities.length===0 ? <div className="directory-empty">Ничего не найдено по запросу «{chatSearch}».</div> : <div className="directory-grid">{visibleCommunities.map(c=><article className="directory-card" key={c.id}><div className="directory-card-top"><div className="community-icon big">{c.name.slice(0,1).toUpperCase()}</div><div><h3>{c.name}</h3><p>{c.description || 'Сообщество Lunex'}</p></div></div><div className="directory-channels">{c.channels.map(ch=><button key={ch.id} onClick={()=>selectChannel(c,ch)}><span>{ch.type==='voice'?<Volume2 size={15}/>:<Hash size={15}/>} {ch.name}</span><ArrowLeft size={14}/></button>)}</div><footer>{c.channels.length} каналов</footer></article>)}</div>}</div> : tab === 'calls' ? <div className="directory-page"><header className="directory-heading"><div><span className="eyebrow">LUNEX / СВЯЗЬ</span><h1>Звонки</h1><p>Начни голосовой или видеозвонок из личного чата.</p></div><button className="primary" onClick={()=>setNewDm(true)}><Plus size={16}/> Новый чат</button></header>{visibleDms.length===0 ? <div className="directory-empty">Пока нет личных чатов. Создай чат, чтобы позвонить.</div> : <div className="call-directory">{visibleDms.map(c=><article className="call-directory-row" key={c.id}><div className="avatar">{(c.other?.displayName||'?').slice(0,1).toUpperCase()}</div><div className="row-main"><strong>{c.other?.displayName||'Пользователь'}</strong><span>@{c.other?.username||''}</span></div><button className="secondary" onClick={()=>{setDm(c);setActiveChannel('');setTab('chats');setNotice('Чат открыт. Нажми на трубку или камеру вверху, чтобы позвонить.')}}><MessageCircle size={16}/> Открыть чат</button></article>)}</div>}</div> : tab === 'notifications' ? <div className="directory-page"><header className="directory-heading"><div><span className="eyebrow">LUNEX / ВХОДЯЩИЕ</span><h1>Уведомления</h1><p>Новые личные сообщения на этом устройстве.</p></div><button className="secondary" onClick={()=>setNotifications(prev=>prev.map(n=>({...n,read:true})))}>Отметить прочитанными</button></header>{notifications.length===0?<div className="directory-empty">Пока новых уведомлений нет. Когда придёт личное сообщение, оно появится здесь.</div>:<div className="notification-list">{notifications.map(n=><button className={`notification-item ${n.read?'read':'unread'}`} key={n.id} onClick={()=>{const c=dms.find(c=>c.id===n.conversationId);if(c){setDm(c);setActiveChannel('');setTab('chats');setNotifications(prev=>prev.map(item=>item.id===n.id?{...item,read:true}:item));}else setNotice('Чат больше недоступен.');}}><span className="notification-avatar"><MessageCircle size={17}/></span><span className="notification-copy"><strong>{n.user} отправил сообщение</strong><span>{n.text}</span><time>{new Date(n.time).toLocaleString()}</time></span>{!n.read&&<span className="notification-unread-dot"/>}</button>)}</div>}</div> :
       <><header className="chat-header"><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div className="channel-hash">{channel?.type==='voice'?<Volume2/>:<Hash/>}</div><div className="channel-meta"><strong>{channel?.name || 'Выбери канал'}</strong><span>{community?.name || 'Сообщество'} · общий канал</span></div><div className="header-actions"><button className="icon-btn" title="Поиск чатов и каналов" onClick={()=>{setTab('chats');setDm(null);setMobileNav(true);document.querySelector('.search-box input')?.focus()}}><Search/></button><button className="icon-btn" title="Настроить оформление" onClick={()=>setSettingsOpen(true)}><Palette/></button><button className="icon-btn" title="Информация о канале" onClick={()=>setNotice(`${community?.name || 'Сообщество'} · ${channel?.name || 'Канал'} · ${community?.channels?.length || 0} каналов. Список участников пока не реализован.`)}><Users/></button></div></header>
         {channel?.type==='voice' ? <div className="chat-empty"><Headphones size={42}/><h2>{channel.name}</h2><p>Голосовой канал пока представлен как интерфейс. Передача аудио ещё не реализована.</p></div> :
@@ -533,6 +653,80 @@ function App() {
         <form className="composer" onSubmit={sendMessage}><button type="button" className="icon-btn attach" title="Прикрепить файл" onClick={()=>attachmentRef.current?.click()}><Paperclip/></button><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder={`Написать в #${channel?.name || 'канал'}…`} maxLength={4000}/><div className="emoji-wrap"><button type="button" className="icon-btn" title="Вставить эмодзи" onClick={()=>setEmojiOpen(v=>!v)}><Smile/></button>{emojiOpen && <div className="emoji-popover">{['😀','😂','🥹','😍','😎','😭','🤔','👍','❤️','🔥','🎉','👀','✨','🌙','💜','🙌'].map(emoji=><button type="button" key={emoji} onClick={()=>{setDraft(v=>v+emoji);setEmojiOpen(false)}}>{emoji}</button>)}</div>}</div><button className="send-btn" disabled={!draft.trim()} title="Отправить"><Send size={18}/></button></form></>}
       </>}
     </main>
+
+
+    {profileOpen && <div className="settings-backdrop profile-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setProfileOpen(false)}}>
+      <section className="settings-modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+        <header>
+          <div><span className="eyebrow">LUNEX / PERSONAL SPACE</span><h2 id="profile-title">Твой профиль</h2><p>Оформи страницу так, чтобы она выглядела именно твоей.</p></div>
+          <button className="icon-btn" aria-label="Закрыть профиль" onClick={()=>setProfileOpen(false)}><X/></button>
+        </header>
+        <div className="profile-content">
+          <div className="profile-preview" style={{'--profile-accent':profileDraft.profileAccent || '#b56bff'}}>
+            <div className={`profile-cover motion-${profileDraft.bannerMotion || 'none'}`} style={{'--profile-cover':profileDraft.bannerUrl ? `url("${profileDraft.bannerUrl}")` : 'none'}}>
+              <span className="profile-cover-label">YOUR SPACE · LUNEX</span>
+            </div>
+            <div className="profile-preview-body">
+              <ProfileAvatar src={profileDraft.avatarUrl} name={profileDraft.displayName || user} frame={profileDraft.avatarFrame} className="profile-avatar-frame"/>
+              <div className="profile-preview-info">
+                <strong>{profileDraft.displayName || user}</strong>
+                <span>@{profileDraft.username || profile.username || 'username'}{profileDraft.statusText ? ` · ${profileDraft.statusText}` : ''}</span>
+                <p>{profileDraft.bio || 'Здесь будет твоя короткая биография. Добавь пару слов о себе.'}</p>
+              </div>
+            </div>
+          </div>
+          <nav className="profile-tabs" aria-label="Разделы профиля">
+            <button className={profileTab==='about'?'active':''} onClick={()=>setProfileTab('about')}>Основное</button>
+            <button className={profileTab==='design'?'active':''} onClick={()=>setProfileTab('design')}>Оформление</button>
+          </nav>
+          {profileTab === 'about' ? <>
+            <section className="profile-settings-section">
+              <div className="profile-section-heading"><div><strong>Информация</strong><span>Имя, статус и несколько слов о себе</span></div><UserRound size={18}/></div>
+              <label className="profile-field"><span>Отображаемое имя</span><input value={profileDraft.displayName ?? user} maxLength="32" onChange={e=>setProfileDraft(prev=>({...prev,displayName:e.target.value}))} placeholder="Как тебя будут видеть"/></label>
+              <label className="profile-field"><span>Статус</span><input value={profileDraft.statusText || ''} maxLength="48" onChange={e=>setProfileDraft(prev=>({...prev,statusText:e.target.value}))} placeholder="Например: в потоке ✦"/></label>
+              <label className="profile-field"><span>О себе <small>{(profileDraft.bio || '').length}/160</small></span><textarea value={profileDraft.bio || ''} maxLength="160" rows="3" onChange={e=>setProfileDraft(prev=>({...prev,bio:e.target.value}))} placeholder="Расскажи о себе — коротко и по-своему."/></label>
+            </section>
+          </> : <>
+            <section className="profile-settings-section">
+              <div className="profile-section-heading"><div><strong>Аватар и обложка</strong><span>Статичные картинки и анимированные GIF / WebP</span></div><ImageIcon size={18}/></div>
+              <input ref={avatarUploadRef} hidden type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={e=>uploadProfileAsset(e,'avatar')}/>
+              <input ref={bannerUploadRef} hidden type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={e=>uploadProfileAsset(e,'banner')}/>
+              <div className="profile-upload-grid">
+                <article className="profile-upload-card">
+                  <div className="profile-upload-preview avatar-upload-preview"><ProfileAvatar src={profileDraft.avatarUrl} name={profileDraft.displayName || user} frame={profileDraft.avatarFrame} className="profile-avatar-frame"/></div>
+                  <div><strong>Аватар</strong><span>Квадратное изображение, GIF или WebP</span></div>
+                  <div className="button-row"><button type="button" className="secondary" disabled={profileBusy==='avatar'} onClick={()=>avatarUploadRef.current?.click()}><ImageIcon size={15}/>{profileBusy==='avatar'?'Загрузка…':'Выбрать'}</button><button type="button" className="text-button" onClick={()=>setProfileDraft(prev=>({...prev,avatarId:'',avatarUrl:''}))}>Убрать</button></div>
+                </article>
+                <article className="profile-upload-card">
+                  <div className="profile-upload-preview banner-upload-preview" style={{'--profile-cover':profileDraft.bannerUrl ? `url("${profileDraft.bannerUrl}")` : 'none'}}><span>Обложка</span></div>
+                  <div><strong>Шапка профиля</strong><span>Широкое изображение, GIF или WebP</span></div>
+                  <div className="button-row"><button type="button" className="secondary" disabled={profileBusy==='banner'} onClick={()=>bannerUploadRef.current?.click()}><ImageIcon size={15}/>{profileBusy==='banner'?'Загрузка…':'Выбрать'}</button><button type="button" className="text-button" onClick={()=>setProfileDraft(prev=>({...prev,bannerId:'',bannerUrl:''}))}>Убрать</button></div>
+                </article>
+              </div>
+            </section>
+            <section className="profile-settings-section">
+              <div className="profile-section-heading"><div><strong>Рамка аватара</strong><span>Подбери контур под настроение</span></div><Sparkles size={18}/></div>
+              <div className="profile-choice-grid">
+                {PROFILE_FRAME_OPTIONS.map(option=><button type="button" key={option.id} className={`profile-choice ${profileDraft.avatarFrame===option.id?'selected':''}`} onClick={()=>setProfileDraft(prev=>({...prev,avatarFrame:option.id}))}>
+                  <ProfileAvatar src={profileDraft.avatarUrl} name={profileDraft.displayName || user} frame={option.id} className="profile-choice-avatar"/>
+                  <strong>{option.label}</strong><span>{option.note}</span>
+                </button>)}
+              </div>
+            </section>
+            <section className="profile-settings-section">
+              <div className="profile-section-heading"><div><strong>Анимация шапки</strong><span>GIF / WebP проигрываются сами; эффект можно отключить</span></div><Camera size={18}/></div>
+              <div className="profile-motion-grid">
+                {BANNER_MOTION_OPTIONS.map(option=><button type="button" key={option.id} className={`profile-motion-choice ${profileDraft.bannerMotion===option.id?'selected':''}`} onClick={()=>setProfileDraft(prev=>({...prev,bannerMotion:option.id}))}>
+                  <span className={`motion-sample motion-${option.id}`}></span><strong>{option.label}</strong><small>{option.note}</small>
+                </button>)}
+              </div>
+              <label className="profile-color-row"><span>Цвет оформления</span><input type="color" value={profileDraft.profileAccent || '#b56bff'} onChange={e=>setProfileDraft(prev=>({...prev,profileAccent:e.target.value}))}/></label>
+            </section>
+          </>}
+        </div>
+        <footer><span>Изменения сохраняются в аккаунте и видны другим пользователям.</span><div className="button-row"><button className="secondary" onClick={()=>setProfileOpen(false)}>Отмена</button><button className="primary" disabled={profileSaving || !!profileBusy} onClick={saveProfile}>{profileSaving?'Сохраняем…':'Сохранить профиль'}</button></div></footer>
+      </section>
+    </div>}
 
     {settingsOpen && <div className="settings-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSettingsOpen(false)}}><section className="settings-modal"><header><div><span className="eyebrow">ПЕРСОНАЛИЗАЦИЯ</span><h2>Настроить Lunex</h2><p>Меняй внешний вид под себя.</p></div><button className="icon-btn" onClick={()=>setSettingsOpen(false)}><X/></button></header>
       <div className="settings-content">

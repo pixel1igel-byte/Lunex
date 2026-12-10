@@ -54,7 +54,25 @@ function saveDb() {
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2), { mode: 0o600 });
   fs.renameSync(tmp, DATA);
 }
-function publicUser(user) { return { id: user.id, username: user.username, displayName: user.displayName, createdAt: user.createdAt }; }
+const PROFILE_FRAMES = new Set(['none', 'aurora', 'neon', 'gold', 'rose', 'ice']);
+const BANNER_MOTIONS = new Set(['none', 'slow-zoom', 'float', 'shimmer']);
+function publicUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    createdAt: user.createdAt,
+    bio: user.bio || '',
+    statusText: user.statusText || '',
+    avatarId: user.avatarId || '',
+    bannerId: user.bannerId || '',
+    avatarUrl: user.avatarId ? `/media/profile/${encodeURIComponent(user.avatarId)}` : '',
+    bannerUrl: user.bannerId ? `/media/profile/${encodeURIComponent(user.bannerId)}` : '',
+    avatarFrame: PROFILE_FRAMES.has(user.avatarFrame) ? user.avatarFrame : 'aurora',
+    bannerMotion: BANNER_MOTIONS.has(user.bannerMotion) ? user.bannerMotion : 'slow-zoom',
+    profileAccent: /^#[0-9a-f]{6}$/i.test(user.profileAccent || '') ? user.profileAccent : '#b56bff'
+  };
+}
 function tokenHash(token) { return createHash('sha256').update(token).digest('hex'); }
 function bearer(req) { const h = req.headers.authorization || ''; return h.startsWith('Bearer ') ? h.slice(7) : ''; }
 function getSession(token) {
@@ -145,6 +163,34 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ token, user: publicUser(user) });
 });
 app.get('/api/me', authHttp, (req, res) => res.json({ user: publicUser(req.user) }));
+app.patch('/api/profile', authHttp, (req, res) => {
+  const body = req.body || {};
+  const displayName = String(body.displayName ?? req.user.displayName).trim().slice(0, 32);
+  const bio = String(body.bio ?? req.user.bio ?? '').trim().slice(0, 160);
+  const statusText = String(body.statusText ?? req.user.statusText ?? '').trim().slice(0, 48);
+  const avatarFrame = String(body.avatarFrame ?? req.user.avatarFrame ?? 'aurora');
+  const bannerMotion = String(body.bannerMotion ?? req.user.bannerMotion ?? 'slow-zoom');
+  const profileAccent = String(body.profileAccent ?? req.user.profileAccent ?? '#b56bff').toLowerCase();
+  const avatarId = Object.hasOwn(body, 'avatarId') ? String(body.avatarId || '') : (req.user.avatarId || '');
+  const bannerId = Object.hasOwn(body, 'bannerId') ? String(body.bannerId || '') : (req.user.bannerId || '');
+
+  if (!displayName) return res.status(400).json({ error: 'Имя профиля не может быть пустым.' });
+  if (!PROFILE_FRAMES.has(avatarFrame)) return res.status(400).json({ error: 'Неизвестная рамка аватара.' });
+  if (!BANNER_MOTIONS.has(bannerMotion)) return res.status(400).json({ error: 'Неизвестный эффект обложки.' });
+  if (!/^#[0-9a-f]{6}$/i.test(profileAccent)) return res.status(400).json({ error: 'Некорректный цвет профиля.' });
+
+  const ownsAsset = (id, scope) => !id || db.uploads.some(item =>
+    item.id === id && item.ownerId === req.user.id && item.scope === scope && item.scopeId === req.user.id
+  );
+  if (!ownsAsset(avatarId, 'profile-avatar')) return res.status(400).json({ error: 'Аватар не найден или принадлежит другому аккаунту.' });
+  if (!ownsAsset(bannerId, 'profile-banner')) return res.status(400).json({ error: 'Обложка не найдена или принадлежит другому аккаунту.' });
+
+  Object.assign(req.user, { displayName, bio, statusText, avatarId, bannerId, avatarFrame, bannerMotion, profileAccent });
+  saveDb();
+  const user = publicUser(req.user);
+  io.emit('profile:updated', user);
+  res.json({ user });
+});
 app.post('/api/auth/logout', authHttp, (req, res) => { db.sessions = db.sessions.filter(s => s.tokenHash !== req.session.tokenHash); saveDb(); io.in(`user:${req.user.id}`).disconnectSockets(true); res.json({ ok: true }); });
 app.get('/api/users/search', authHttp, (req, res) => {
   const q = cleanUsername(req.query.q).replace(/^@/, '').slice(0, 24);
@@ -329,13 +375,29 @@ app.get('/api/dms/:id/messages', authHttp, (req, res) => {
 const uploadRoot = path.join(path.dirname(DATA), 'uploads');
 const MAX_UPLOAD_SIZE = 4 * 1024 * 1024;
 const allowedUploadTypes = new Set(['image/jpeg','image/png','image/gif','image/webp','application/pdf','text/plain']);
+const profileUploadScopes = new Set(['profile-avatar', 'profile-banner']);
+app.get('/media/profile/:id', (req, res) => {
+  const attachment = db.uploads.find(item =>
+    item.id === req.params.id && profileUploadScopes.has(item.scope) && item.type.startsWith('image/')
+  );
+  if (!attachment || !fs.existsSync(attachment.filePath)) return res.status(404).end();
+  res.setHeader('Content-Type', attachment.type);
+  res.setHeader('Content-Length', attachment.size);
+  res.setHeader('Content-Disposition', 'inline; filename*=UTF-8\'\'' + encodeURIComponent(attachment.name));
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=3600, immutable');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+  fs.createReadStream(attachment.filePath).pipe(res);
+});
 app.post('/api/uploads', authHttp, express.raw({ type: 'application/octet-stream', limit: MAX_UPLOAD_SIZE }), (req, res) => {
   const scope = String(req.query.scope || '');
   const scopeId = String(req.query.id || '');
   const name = String(req.query.name || 'attachment').replace(/[\\/\r\n\0]/g, '_').slice(0, 120);
   const type = String(req.query.type || '').toLowerCase();
-  if (!['dm','channel'].includes(scope) || !scopeId || scopeId.length > 120) return res.status(400).json({ error: 'Некорректное место отправки файла.' });
-  if (!allowedUploadTypes.has(type)) return res.status(415).json({ error: 'Поддерживаются изображения, PDF и текстовые файлы.' });
+  const isProfileUpload = profileUploadScopes.has(scope);
+  if ((!['dm','channel'].includes(scope) && !isProfileUpload) || !scopeId || scopeId.length > 120) return res.status(400).json({ error: 'Некорректное место отправки файла.' });
+  if (isProfileUpload && scopeId !== req.user.id) return res.status(403).json({ error: 'Нельзя загружать медиа для чужого профиля.' });
+  if (!allowedUploadTypes.has(type) || (isProfileUpload && !type.startsWith('image/'))) return res.status(415).json({ error: 'Для профиля поддерживаются JPG, PNG, GIF и WebP.' });
   if (!Buffer.isBuffer(req.body) || req.body.length < 1 || req.body.length > MAX_UPLOAD_SIZE) return res.status(400).json({ error: 'Файл пустой или превышает 4 МБ.' });
   if (scope === 'dm' && !db.dms.some(d => d.id === scopeId && d.userIds.includes(req.user.id))) return res.status(404).json({ error: 'Личный чат не найден.' });
   if (scope === 'channel') {
@@ -350,21 +412,24 @@ app.post('/api/uploads', authHttp, express.raw({ type: 'application/octet-stream
   fs.writeFileSync(filePath, req.body, { mode: 0o600, flag: 'wx' });
   const attachment = { id, ownerId: req.user.id, name, type, size: req.body.length, scope, scopeId, filePath, createdAt: new Date().toISOString() };
   db.uploads.push(attachment); saveDb();
-  res.status(201).json({ id, name, type, size: attachment.size });
+  res.status(201).json({ id, name, type, size: attachment.size, url: isProfileUpload ? `/media/profile/${id}` : undefined });
 });
 app.get('/api/uploads/:id', authHttp, (req, res) => {
   const attachment = db.uploads.find(item => item.id === req.params.id);
   if (!attachment) return res.status(404).json({ error: 'Файл не найден.' });
-  const allowed = attachment.scope === 'dm'
-    ? db.dms.some(d => d.id === attachment.scopeId && d.userIds.includes(req.user.id))
-    : (() => { const community = db.communities.find(item => (item.channels || []).some(channel => channel.id === attachment.scopeId)); const channel = community?.channels.find(item => item.id === attachment.scopeId); return Boolean(community && channel && hasPermission(community, req.user.id, 'view', channel)); })();
+  const isProfileUpload = profileUploadScopes.has(attachment.scope);
+  const allowed = isProfileUpload
+    ? true
+    : attachment.scope === 'dm'
+      ? db.dms.some(d => d.id === attachment.scopeId && d.userIds.includes(req.user.id))
+      : (() => { const community = db.communities.find(item => (item.channels || []).some(channel => channel.id === attachment.scopeId)); const channel = community?.channels.find(item => item.id === attachment.scopeId); return Boolean(community && channel && hasPermission(community, req.user.id, 'view', channel)); })();
   if (!allowed) return res.status(403).json({ error: 'Нет доступа к этому файлу.' });
   if (!fs.existsSync(attachment.filePath)) return res.status(410).json({ error: 'Файл больше не хранится на сервере.' });
   res.setHeader('Content-Type', attachment.type);
   res.setHeader('Content-Length', attachment.size);
-  res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(attachment.name));
+  res.setHeader('Content-Disposition', (isProfileUpload ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(attachment.name));
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Cache-Control', isProfileUpload ? 'private, max-age=300' : 'private, no-store');
   fs.createReadStream(attachment.filePath).pipe(res);
 });
 
