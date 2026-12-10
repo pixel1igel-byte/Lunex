@@ -338,11 +338,13 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
     }
     if (loggedIn && callState !in setOf("idle", "ended", "rejected", "failed")) {
         val isIncoming = incomingCall != null
+        val callDialogScrollState = rememberScrollState()
         AlertDialog(
             onDismissRequest = {},
             title = { Text(if (isIncoming) "Входящий ${if (callMode == "video") "видеозвонок" else "звонок"}" else if (callMode == "video") "Видеозвонок" else "Голосовой звонок") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.heightIn(max = 420.dp)) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(callDialogScrollState), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         incomingCall?.optJSONObject("caller")?.optString("displayName").orEmpty()
                             .ifBlank { roomPeers.firstOrNull { it.id == callManager.currentPeerId() }?.name ?: "Собеседник" },
@@ -360,6 +362,7 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
                         localVideoTrack?.let { Text("Твоё видео", fontWeight = FontWeight.SemiBold); CallVideoPreview(it, callManager, true) }
                         remoteVideoTrack?.let { Text("Видео собеседника", fontWeight = FontWeight.SemiBold); CallVideoPreview(it, callManager, false) }
                     }
+                    LunexVerticalScrollbar(callDialogScrollState, Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
                 }
             },
             confirmButton = {

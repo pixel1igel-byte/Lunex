@@ -271,3 +271,32 @@ button:disabled{cursor:not-allowed}
 .profile-link:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .profile-view-modal{width:min(100%,680px)}
 @media(max-width:620px){.profile-view-modal{width:100%;max-height:92dvh}}
+
+
+/* Unified scroll behavior: only overflowing panels show a slim, draggable scrollbar. */
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane) {
+  scrollbar-width: thin;
+  scrollbar-color: #b56bff #21192d;
+  overscroll-behavior-y: contain;
+}
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane)::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane)::-webkit-scrollbar-track {
+  background: #21192d;
+  border-radius: 999px;
+}
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane)::-webkit-scrollbar-thumb {
+  background: #b56bff;
+  border: 1px solid #21192d;
+  border-radius: 999px;
+}
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane)::-webkit-scrollbar-thumb:hover {
+  background: #ca91ff;
+}
+.sidebar {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}

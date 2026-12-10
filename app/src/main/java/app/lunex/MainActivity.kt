@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -164,6 +166,8 @@ private fun LunexApp() {
     var activeChannelName by remember { mutableStateOf("общение") }
     var messages by remember { mutableStateOf(emptyList<ChatMessage>()) }
     val chatScrollState = rememberLazyListState()
+    val authScrollState = rememberScrollState()
+    val callDialogScrollState = rememberScrollState()
     var dms by remember { mutableStateOf(emptyList<DirectChat>()) }
     var activeDm by remember { mutableStateOf<DirectChat?>(null) }
     var dmUsername by remember { mutableStateOf("") }
@@ -366,7 +370,8 @@ private fun LunexApp() {
             if (localMode) {
                 LocalNodeScreen(onSwitchToCloud = { localMode = false })
             } else if (token.isBlank()) {
-                Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(authScrollState).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.DarkMode, null, tint = Purple, modifier = Modifier.size(42.dp))
                     Text("LUNEX", fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                     Text("Реальные чаты, аккаунт и история на сервере", color = Muted, fontSize = 12.sp)
@@ -409,6 +414,8 @@ private fun LunexApp() {
                     TextButton(onClick = { register = !register; notice = "" }, modifier = Modifier.testTag("toggle-register")) { Text(if (register) "Уже есть аккаунт? Войти" else "Нет аккаунта? Создать") }
                     if (notice.isNotBlank()) Text(notice, color = Color(0xFFFF8D9B), fontSize = 12.sp)
                     Text("Регистрация: логин 3–24 символа (a–z, цифры, _), пароль от 10 символов.", color = Muted, fontSize = 11.sp)
+                    }
+                    LunexVerticalScrollbar(authScrollState, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
@@ -546,13 +553,15 @@ private fun LunexApp() {
                     onDismissRequest = {},
                     title = { Text(if (isIncoming) "Входящий ${if (callMode == "video") "видеозвонок" else "звонок"}" else if (callMode == "video") "Видеозвонок" else "Голосовой звонок") },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.heightIn(max = 420.dp)) {
+                            Column(Modifier.fillMaxWidth().verticalScroll(callDialogScrollState), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(incomingCall?.optJSONObject("caller")?.optString("displayName").orEmpty().ifBlank { activeDm?.displayName ?: "Собеседник" }, color = Muted)
                             Text(when (callState) { "calling" -> "Вызов…"; "incoming" -> "Входящий вызов"; "connecting" -> "Подключаемся…"; "connected" -> "Соединение установлено"; else -> "Подготовка звонка…" })
                             if (callMode == "video") {
                                 localVideoTrack?.let { Text("Твоё видео", fontWeight = FontWeight.SemiBold); CallVideoPreview(it, callManager!!, true) }
                                 remoteVideoTrack?.let { Text("Видео собеседника", fontWeight = FontWeight.SemiBold); CallVideoPreview(it, callManager!!, false) }
                             }
+                            LunexVerticalScrollbar(callDialogScrollState, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
                         }
                     },
                     confirmButton = {
