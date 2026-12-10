@@ -62,6 +62,20 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [chatSearch, setChatSearch] = useState('');
+  const [chatFolders, setChatFolders] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('lunex-chat-folders:' + (localStorage.getItem('lunex-token') || 'guest')) || '[]'); }
+    catch { return []; }
+  });
+  const [chatPrefsScope, setChatPrefsScope] = useState(() => localStorage.getItem('lunex-token') || 'guest');
+  const [activeChatFolder, setActiveChatFolder] = useState('all');
+  const [chatSort, setChatSort] = useState('recent');
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  const [folderName, setFolderName] = useState('');
+  const [chatWallpapers, setChatWallpapers] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('lunex-chat-wallpapers:' + (localStorage.getItem('lunex-token') || 'guest')) || '{}'); }
+    catch { return {}; }
+  });
+  const [settingsTab, setSettingsTab] = useState('app');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [notifications, setNotifications] = useState(() => { try { return JSON.parse(localStorage.getItem('lunex-notifications:' + (localStorage.getItem('lunex-token') || 'guest')) || '[]').slice(0,50); } catch { return []; } });
   const [theme, setTheme] = useState(() => {
@@ -99,6 +113,7 @@ function App() {
   const bottomRef = useRef(null);
   const fileRef = useRef(null);
   const wallpaperRef = useRef(null);
+  const chatWallpaperRef = useRef(null);
   const attachmentRef = useRef(null);
   const peerRef = useRef(null);
   const pendingIceRef = useRef([]);
@@ -118,6 +133,36 @@ function App() {
   const remoteAudioRef = useRef(null);
 
   useEffect(() => { try { localStorage.setItem('lunex-notifications:' + (token || 'guest'), JSON.stringify(notifications.slice(0,50))); } catch {} }, [notifications]);
+
+  useEffect(() => {
+    const scope = token || 'guest';
+    if (scope === chatPrefsScope) return;
+    try {
+      setChatFolders(JSON.parse(localStorage.getItem('lunex-chat-folders:' + scope) || '[]'));
+      setChatWallpapers(JSON.parse(localStorage.getItem('lunex-chat-wallpapers:' + scope) || '{}'));
+      setChatSort(localStorage.getItem('lunex-chat-sort:' + scope) || 'recent');
+      setActiveChatFolder('all');
+      setChatPrefsScope(scope);
+    } catch {
+      setChatFolders([]);
+      setChatWallpapers({});
+      setChatSort('recent');
+      setActiveChatFolder('all');
+      setChatPrefsScope(scope);
+    }
+  }, [token, chatPrefsScope]);
+
+  useEffect(() => {
+    const scope = token || 'guest';
+    if (scope !== chatPrefsScope) return;
+    try {
+      localStorage.setItem('lunex-chat-folders:' + scope, JSON.stringify(chatFolders));
+      localStorage.setItem('lunex-chat-wallpapers:' + scope, JSON.stringify(chatWallpapers));
+      localStorage.setItem('lunex-chat-sort:' + scope, chatSort);
+    } catch {
+      setNotice('Не удалось сохранить настройки чатов: хранилище браузера заполнено.');
+    }
+  }, [chatFolders, chatWallpapers, chatSort, token, chatPrefsScope]);
 
   useEffect(() => {
     const onDmNew = event => {
@@ -298,7 +343,16 @@ function App() {
   const community = communities.find(c => c.id === activeCommunity) || communities[0];
   const channel = community?.channels?.find(c => c.id === activeChannel);
   const searchTerm = chatSearch.trim().toLowerCase();
-  const visibleDms = dms.filter(c => `${c.other?.displayName || ''} ${c.other?.username || ''} ${c.lastMessage || ''}`.toLowerCase().includes(searchTerm));
+  const visibleDms = dms
+    .filter(c => ((c.other?.displayName || '') + ' ' + (c.other?.username || '') + ' ' + (c.lastMessage || '')).toLowerCase().includes(searchTerm))
+    .filter(c => activeChatFolder === 'all' || (chatFolders.find(folder => folder.id === activeChatFolder)?.chatIds || []).includes(c.id))
+    .sort((a,b) => {
+      if (chatSort === 'name') return (a.other?.displayName || a.other?.username || '').localeCompare(b.other?.displayName || b.other?.username || '', 'ru');
+      if (chatSort === 'oldest') return new Date(a.time || 0) - new Date(b.time || 0);
+      return new Date(b.time || 0) - new Date(a.time || 0);
+    });
+  const activeChatKey = dm ? 'dm:' + dm.id : 'channel:' + activeChannel;
+  const activeChatWallpaper = chatWallpapers[activeChatKey] || '';
   const visibleCommunities = communities.filter(c => `${c.name} ${c.description || ''} ${c.channels.map(ch => ch.name).join(' ')}`.toLowerCase().includes(searchTerm));
 
   function selectChannel(c, ch) { setActiveCommunity(c.id); setActiveChannel(ch.id); setTab('chats'); setMobileNav(false); setDm(null); }
@@ -535,6 +589,56 @@ function App() {
     if (file.size > 4 * 1024 * 1024) { setNotice('Изображение должно быть меньше 4 МБ.'); return; }
     const reader = new FileReader(); reader.onload = () => changeTheme('wallpaper', reader.result); reader.readAsDataURL(file); e.target.value = '';
   }
+  function createChatFolder() {
+    const name = folderName.trim().slice(0, 24);
+    if (!name) return;
+    if (chatFolders.some(folder => folder.name.toLowerCase() === name.toLowerCase())) {
+      setNotice('Папка с таким названием уже есть.');
+      return;
+    }
+    const folder = { id: 'folder-' + Date.now().toString(36), name, chatIds: [] };
+    setChatFolders(prev => [...prev, folder]);
+    setActiveChatFolder(folder.id);
+    setFolderName('');
+    setFolderDialogOpen(false);
+  }
+  function assignChatToFolder(chatId, folderId) {
+    setChatFolders(prev => prev.map(folder => ({
+      ...folder,
+      chatIds: folder.id === folderId
+        ? [...new Set([...(folder.chatIds || []), chatId])]
+        : (folder.chatIds || []).filter(id => id !== chatId)
+    })));
+  }
+  function deleteChatFolder(folderId) {
+    setChatFolders(prev => prev.filter(folder => folder.id !== folderId));
+    if (activeChatFolder === folderId) setActiveChatFolder('all');
+  }
+  function chooseChatWallpaper(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setNotice('Для фона выбери файл изображения.'); return; }
+    if (file.size > 1200 * 1024) { setNotice('Фон одного чата должен быть меньше 1,2 МБ.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const next = { ...chatWallpapers, [activeChatKey]: String(reader.result || '') };
+      try {
+        localStorage.setItem('lunex-chat-wallpapers:' + (token || 'guest'), JSON.stringify(next));
+        setChatWallpapers(next);
+        setNotice(dm ? 'Фон личного чата сохранён.' : 'Фон канала сохранён.');
+      } catch {
+        setNotice('Не удалось сохранить фон. Освободи место в хранилище браузера.');
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+  function removeChatWallpaper(key) {
+    const next = { ...chatWallpapers };
+    delete next[key];
+    setChatWallpapers(next);
+    setNotice('Индивидуальный фон убран.');
+  }
   function openProfileEditor() {
     setProfileDraft({ ...DEFAULT_PROFILE, ...profile });
     setProfileTab('about');
@@ -613,7 +717,7 @@ function App() {
       <button className={`rail-item ${tab==='calls'?'active':''}`} title="Звонки" onClick={()=>{setTab('calls');setDm(null);setMobileNav(false)}}><Phone/></button>
       <button className={`rail-item ${tab==='notifications'?'active':''}`} title="Уведомления" onClick={()=>{setTab('notifications');setDm(null);setMobileNav(false)}}><Bell/>{notifications.some(n=>!n.read)&&<span className="rail-notification-dot"/>}</button>
       <div className="rail-spacer"/>
-      <button className="rail-item" title="Настройки" onClick={()=>{setSettingsOpen(true);setMobileNav(false)}}><Settings2/></button>
+      <button className="rail-item" title="Настройки" onClick={()=>{setSettingsTab('app');setSettingsOpen(true);setMobileNav(false)}}><Settings2/></button>
       <button className="rail-avatar-button" title="Мой профиль" onClick={openProfileEditor}>
         <ProfileAvatar src={profile.avatarUrl} name={user} frame={profile.avatarFrame} className="rail-avatar"/>
       </button>
@@ -622,10 +726,15 @@ function App() {
     <aside className={`sidebar ${mobileNav ? 'show' : ''}`}>
       <header className="sidebar-header"><div><div className="brand">LUNEX <span className={`online-dot ${socketConnected?'connected':'offline'}`} title={socketConnected?'Соединение с сервером активно':'Нет соединения с сервером'}/></div><div className="muted tiny">Твоё цифровое пространство</div></div><button className="icon-btn" onClick={()=>setNewCommunity(true)} title="Создать сообщество"><Plus/></button></header>
       <div className="search-box"><Search size={16}/><input value={chatSearch} onChange={e=>setChatSearch(e.target.value)} placeholder="Поиск чатов и каналов"/></div>
-      <nav className="mobile-tabs" aria-label="Навигация"><button className={tab==='chats'?'active':''} onClick={()=>{setTab('chats');setDm(null);setMobileNav(false)}}><MessageCircle size={16}/>Чаты</button><button className={tab==='communities'?'active':''} onClick={()=>{setTab('communities');setDm(null);setMobileNav(false)}}><Users size={16}/>Сообщества</button><button className={tab==='calls'?'active':''} onClick={()=>{setTab('calls');setDm(null);setMobileNav(false)}}><Phone size={16}/>Звонки</button></nav>
+      <nav className="mobile-tabs" aria-label="Навигация"><button className={tab==='chats'?'active':''} onClick={()=>{setTab('chats');setDm(null);setMobileNav(false)}}><MessageCircle size={16}/>Чаты</button><button className={tab==='communities'?'active':''} onClick={()=>{setTab('communities');setDm(null);setMobileNav(false)}}><Users size={16}/>Сообщества</button><button className={tab==='calls'?'active':''} onClick={()=>{setTab('calls');setDm(null);setMobileNav(false)}}><Phone size={16}/>Звонки</button><button className={tab==='notifications'?'active':''} onClick={()=>{setTab('notifications');setDm(null);setMobileNav(false)}}><Bell size={16}/>Уведомления{notifications.some(n=>!n.read)&&<i className="mobile-unread-dot"/>}</button></nav>
       {tab === 'chats' && <>
-        <div className="section-heading"><span>ЛИЧНЫЕ ЧАТЫ</span><button className="tiny-icon" title="Новый личный чат" onClick={()=>setNewDm(true)}><Plus size={15}/></button></div>
-        {visibleDms.map(c=><button key={c.id} className={`dm-row ${dm?.id===c.id?'selected':''}`} onClick={()=>{setDm(c);setActiveChannel('');setMobileNav(false)}}><ProfileAvatar src={c.other?.avatarUrl} name={c.other?.displayName || c.other?.username} frame={c.other?.avatarFrame} /><div className="row-main"><strong>{c.other?.displayName || 'Пользователь'}</strong><span>{c.lastMessage || `@${c.other?.username || ''}`}</span></div><small>{c.time ? new Date(c.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''}</small></button>)}
+        <div className="section-heading"><span>ЛИЧНЫЕ ЧАТЫ</span><div className="section-tools"><button className="tiny-icon" title="Новая папка чатов" onClick={()=>setFolderDialogOpen(true)}><Plus size={15}/></button><button className="tiny-icon" title="Новый личный чат" onClick={()=>setNewDm(true)}><MessageCircle size={15}/></button></div></div>
+        <div className="chat-folder-list">
+          <button className={activeChatFolder==='all'?'active':''} onClick={()=>setActiveChatFolder('all')}>Все</button>
+          {chatFolders.map(folder=><div className="chat-folder-chip" key={folder.id}><button className={activeChatFolder===folder.id?'active':''} onClick={()=>setActiveChatFolder(folder.id)}>{folder.name}<small>{(folder.chatIds || []).length}</small></button><button className="folder-delete" title={"Удалить папку «" + folder.name + "»"} onClick={()=>deleteChatFolder(folder.id)}>×</button></div>)}
+        </div>
+        <div className="chat-sort-row"><span>Сортировка</span><select aria-label="Сортировка чатов" value={chatSort} onChange={e=>setChatSort(e.target.value)}><option value="recent">Сначала новые</option><option value="oldest">Сначала старые</option><option value="name">По имени</option></select></div>
+        {visibleDms.map(c=><div className="dm-list-entry" key={c.id}><button className={"dm-row " + (dm?.id===c.id ? "selected" : "")} onClick={()=>{setDm(c);setActiveChannel('');setMobileNav(false)}}><ProfileAvatar src={c.other?.avatarUrl} name={c.other?.displayName || c.other?.username} frame={c.other?.avatarFrame} /><div className="row-main"><strong>{c.other?.displayName || 'Пользователь'}</strong><span>{c.lastMessage || ('@' + (c.other?.username || ''))}</span></div><small>{c.time ? new Date(c.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''}</small></button><select className="dm-folder-select" aria-label={"Папка чата " + (c.other?.displayName || c.other?.username || '')} value={chatFolders.find(folder=>(folder.chatIds || []).includes(c.id))?.id || ''} onChange={e=>assignChatToFolder(c.id,e.target.value)}><option value="">Без папки</option>{chatFolders.map(folder=><option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></div>)}
         <div className="section-heading"><span>СООБЩЕСТВА</span><button className="tiny-icon" onClick={()=>setNewCommunity(true)}><Plus size={15}/></button></div>
         {visibleCommunities.map(c=><div key={c.id} className="community-block"><button className={`community-title ${activeCommunity===c.id?'chosen':''}`} onClick={()=>setActiveCommunity(c.id)}><span className="community-icon">{c.name.slice(0,1).toUpperCase()}</span><span>{c.name}</span><ChevronDown size={14}/></button>{(activeCommunity===c.id || tab==='communities') && <>{(c.categories || []).map(category=><div className="channel-category" key={category.id}><div className="category-heading"><span className="category-label">{category.name}</span>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="category-actions"><button title="Переименовать категорию" onClick={()=>renameCategory(category)}>✎</button><button title="Удалить категорию" onClick={()=>deleteCategory(category)}>×</button></span>}</div>{c.channels.filter(ch=>ch.categoryId===category.id).map(ch=><div className="channel-row-wrap" key={ch.id}><button className={`channel-row ${activeChannel===ch.id?'chosen':''}`} onClick={()=>selectChannel(c,ch)}>{ch.type==='voice'?<Volume2 size={15}/>:<Hash size={15}/>}<span>{ch.name}</span></button>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="channel-actions"><button title="Переименовать канал" onClick={()=>renameChannel(ch)}>✎</button><button title="Удалить канал" onClick={()=>deleteChannel(ch)}>×</button></span>}</div>)}</div>)}{c.channels.filter(ch=>!ch.categoryId || !(c.categories || []).some(category=>category.id===ch.categoryId)).map(ch=><div className="channel-row-wrap" key={ch.id}><button className={`channel-row ${activeChannel===ch.id?'chosen':''}`} onClick={()=>selectChannel(c,ch)}>{ch.type==='voice'?<Volume2 size={15}/>:<Hash size={15}/>}<span>{ch.name}</span></button>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="channel-actions"><button title="Переименовать канал" onClick={()=>renameChannel(ch)}>✎</button><button title="Удалить канал" onClick={()=>deleteChannel(ch)}>×</button></span>}</div>)}</>}</div>)}
         {community && <>{community.ownerId && ['owner','admin'].includes(community.myRole) && <><button className="add-channel" onClick={()=>{setNewChannel(true);setChannelCategory('')}}><Plus size={15}/> Добавить канал</button><button className="add-channel" onClick={()=>{setNewCategory(true);setNewName('')}}><Plus size={15}/> Добавить категорию</button><div className="community-tools"><button className="add-channel" onClick={createCommunityInvite}>Пригласить</button><button className="add-channel" onClick={loadCommunityMembers}>Участники</button><button className="add-channel" onClick={renameCommunity}>Переименовать</button>{community.myRole==='owner' && <><button className="add-channel" onClick={openRoleEditor}>Права ролей</button><button className="add-channel" onClick={deleteCommunity}>Удалить сообщество</button></>}{community.myRole!=='owner' && <button className="add-channel" onClick={leaveCommunity}>Выйти из сообщества</button>}</div></>}</>}
@@ -639,16 +748,16 @@ function App() {
           <span className="row-main"><strong>{user}</strong><span>{profile.statusText || 'Мой профиль · настроить'}</span></span>
         </button>
         <button className="icon-btn" title="Выйти" onClick={logout}><ArrowLeft size={18}/></button>
-        <button className="icon-btn" title="Настройки" onClick={()=>setSettingsOpen(true)}><Settings2 size={18}/></button>
+        <button className="icon-btn" title="Настройки" onClick={()=>{setSettingsTab('app');setSettingsOpen(true)}}><Settings2 size={18}/></button>
       </footer>
     </aside>
 
     <main className="main-pane">
-      {dm ? <><header className="chat-header"><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><button type="button" className="profile-link" title="Посмотреть профиль" onClick={()=>setViewedProfile(dm.other)}><ProfileAvatar src={dm.other?.avatarUrl} name={dm.other?.displayName || dm.other?.username} frame={dm.other?.avatarFrame}/></button><div className="channel-meta"><strong>{dm.other?.displayName || 'Личный чат'}</strong><span>@{dm.other?.username || ''} · {dm.other?.statusText || 'личная переписка'}</span></div><div className="header-actions"><button className="icon-btn" title="Голосовой звонок" disabled={callState!=='idle'} onClick={()=>startCall('audio')}><Phone size={19}/></button><button className="icon-btn" title="Видеозвонок" disabled={callState!=='idle'} onClick={()=>startCall('video')}><Video size={19}/></button></div></header><div className="messages">{dmMessages.length===0 && <div className="date-divider"><span>НАЧАЛО ЛИЧНОЙ ПЕРЕПИСКИ</span></div>}{dmMessages.map(m=><article className={`message ${m.userId===userId?'own':''}`} key={m.id}><div className="avatar">{(m.user || '?').slice(0,1).toUpperCase()}</div><div className="message-body"><div className="message-heading"><strong>{m.user}</strong><time>{new Date(m.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time></div><div className="bubble">{m.text}{m.attachment && <button type="button" className="attachment-chip" onClick={()=>downloadAttachment(m.attachment)}><Paperclip size={15}/><span>{m.attachment.name}</span><small>{Math.max(1,Math.round(m.attachment.size/1024))} КБ · скачать</small></button>}</div></div></article>)}<div ref={bottomRef}/></div><form className="composer" onSubmit={sendDm}><button type="button" className="icon-btn attach" title="Прикрепить файл" onClick={()=>attachmentRef.current?.click()}><Paperclip/></button><input value={dmDraft} onChange={e=>setDmDraft(e.target.value)} placeholder={`Сообщение для ${dm.other?.displayName || 'пользователя'}…`} maxLength={4000}/><button className="send-btn" disabled={!dmDraft.trim()} title="Отправить"><Send size={18}/></button></form></> :
+      {dm ? <><header className="chat-header"><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><button type="button" className="profile-link" title="Посмотреть профиль" onClick={()=>setViewedProfile(dm.other)}><ProfileAvatar src={dm.other?.avatarUrl} name={dm.other?.displayName || dm.other?.username} frame={dm.other?.avatarFrame}/></button><div className="channel-meta"><strong>{dm.other?.displayName || 'Личный чат'}</strong><span>@{dm.other?.username || ''} · {dm.other?.statusText || 'личная переписка'}</span></div><div className="header-actions"><button className="icon-btn" title="Фон этого чата" onClick={()=>chatWallpaperRef.current?.click()}><ImageIcon size={18}/></button>{activeChatWallpaper && <button className="icon-btn" title="Убрать индивидуальный фон" onClick={()=>removeChatWallpaper(activeChatKey)}><RotateCcw size={17}/></button>}<button className="icon-btn" title="Голосовой звонок" disabled={callState!=='idle'} onClick={()=>startCall('audio')}><Phone size={19}/></button><button className="icon-btn" title="Видеозвонок" disabled={callState!=='idle'} onClick={()=>startCall('video')}><Video size={19}/></button></div></header><div className="messages" style={{"--wallpaper":activeChatWallpaper?`url("${activeChatWallpaper}")`:theme.wallpaper?`url("${theme.wallpaper}")`:"none"}}>{dmMessages.length===0 && <div className="date-divider"><span>НАЧАЛО ЛИЧНОЙ ПЕРЕПИСКИ</span></div>}{dmMessages.map(m=><article className={`message ${m.userId===userId?'own':''}`} key={m.id}><div className="avatar">{(m.user || '?').slice(0,1).toUpperCase()}</div><div className="message-body"><div className="message-heading"><strong>{m.user}</strong><time>{new Date(m.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time></div><div className="bubble">{m.text}{m.attachment && <button type="button" className="attachment-chip" onClick={()=>downloadAttachment(m.attachment)}><Paperclip size={15}/><span>{m.attachment.name}</span><small>{Math.max(1,Math.round(m.attachment.size/1024))} КБ · скачать</small></button>}</div></div></article>)}<div ref={bottomRef}/></div><form className="composer" onSubmit={sendDm}><button type="button" className="icon-btn attach" title="Прикрепить файл" onClick={()=>attachmentRef.current?.click()}><Paperclip/></button><input value={dmDraft} onChange={e=>setDmDraft(e.target.value)} placeholder={`Сообщение для ${dm.other?.displayName || 'пользователя'}…`} maxLength={4000}/><button className="send-btn" disabled={!dmDraft.trim()} title="Отправить"><Send size={18}/></button></form></> :
       tab === 'communities' ? <div className="directory-page"><header className="directory-heading"><div><span className="eyebrow">LUNEX / ПРОСТРАНСТВА</span><h1>Сообщества</h1><p>Выбери пространство и открой нужный канал.</p></div><button className="primary" onClick={()=>setNewCommunity(true)}><Plus size={16}/> Создать</button></header>{visibleCommunities.length===0 ? <div className="directory-empty">Ничего не найдено по запросу «{chatSearch}».</div> : <div className="directory-grid">{visibleCommunities.map(c=><article className="directory-card" key={c.id}><div className="directory-card-top"><div className="community-icon big">{c.name.slice(0,1).toUpperCase()}</div><div><h3>{c.name}</h3><p>{c.description || 'Сообщество Lunex'}</p></div></div><div className="directory-channels">{c.channels.map(ch=><button key={ch.id} onClick={()=>selectChannel(c,ch)}><span>{ch.type==='voice'?<Volume2 size={15}/>:<Hash size={15}/>} {ch.name}</span><ArrowLeft size={14}/></button>)}</div><footer>{c.channels.length} каналов</footer></article>)}</div>}</div> : tab === 'calls' ? <div className="directory-page"><header className="directory-heading"><div><span className="eyebrow">LUNEX / СВЯЗЬ</span><h1>Звонки</h1><p>Начни голосовой или видеозвонок из личного чата.</p></div><button className="primary" onClick={()=>setNewDm(true)}><Plus size={16}/> Новый чат</button></header>{visibleDms.length===0 ? <div className="directory-empty">Пока нет личных чатов. Создай чат, чтобы позвонить.</div> : <div className="call-directory">{visibleDms.map(c=><article className="call-directory-row" key={c.id}><div className="avatar">{(c.other?.displayName||'?').slice(0,1).toUpperCase()}</div><div className="row-main"><strong>{c.other?.displayName||'Пользователь'}</strong><span>@{c.other?.username||''}</span></div><button className="secondary" onClick={()=>{setDm(c);setActiveChannel('');setTab('chats');setNotice('Чат открыт. Нажми на трубку или камеру вверху, чтобы позвонить.')}}><MessageCircle size={16}/> Открыть чат</button></article>)}</div>}</div> : tab === 'notifications' ? <div className="directory-page"><header className="directory-heading"><div><span className="eyebrow">LUNEX / ВХОДЯЩИЕ</span><h1>Уведомления</h1><p>Новые личные сообщения на этом устройстве.</p></div><button className="secondary" onClick={()=>setNotifications(prev=>prev.map(n=>({...n,read:true})))}>Отметить прочитанными</button></header>{notifications.length===0?<div className="directory-empty">Пока новых уведомлений нет. Когда придёт личное сообщение, оно появится здесь.</div>:<div className="notification-list">{notifications.map(n=><button className={`notification-item ${n.read?'read':'unread'}`} key={n.id} onClick={()=>{const c=dms.find(c=>c.id===n.conversationId);if(c){setDm(c);setActiveChannel('');setTab('chats');setNotifications(prev=>prev.map(item=>item.id===n.id?{...item,read:true}:item));}else setNotice('Чат больше недоступен.');}}><span className="notification-avatar"><MessageCircle size={17}/></span><span className="notification-copy"><strong>{n.user} отправил сообщение</strong><span>{n.text}</span><time>{new Date(n.time).toLocaleString()}</time></span>{!n.read&&<span className="notification-unread-dot"/>}</button>)}</div>}</div> :
-      <><header className="chat-header"><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div className="channel-hash">{channel?.type==='voice'?<Volume2/>:<Hash/>}</div><div className="channel-meta"><strong>{channel?.name || 'Выбери канал'}</strong><span>{community?.name || 'Сообщество'} · общий канал</span></div><div className="header-actions"><button className="icon-btn" title="Поиск чатов и каналов" onClick={()=>{setTab('chats');setDm(null);setMobileNav(true);document.querySelector('.search-box input')?.focus()}}><Search/></button><button className="icon-btn" title="Настроить оформление" onClick={()=>setSettingsOpen(true)}><Palette/></button><button className="icon-btn" title="Информация о канале" onClick={()=>setNotice(`${community?.name || 'Сообщество'} · ${channel?.name || 'Канал'} · ${community?.channels?.length || 0} каналов. Список участников пока не реализован.`)}><Users/></button></div></header>
+      <><header className="chat-header"><button className="mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div className="channel-hash">{channel?.type==='voice'?<Volume2/>:<Hash/>}</div><div className="channel-meta"><strong>{channel?.name || 'Выбери канал'}</strong><span>{community?.name || 'Сообщество'} · общий канал</span></div><div className="header-actions"><button className="icon-btn" title="Фон этого канала" onClick={()=>chatWallpaperRef.current?.click()}><ImageIcon size={18}/></button>{activeChatWallpaper && <button className="icon-btn" title="Убрать индивидуальный фон" onClick={()=>removeChatWallpaper(activeChatKey)}><RotateCcw size={17}/></button>}<button className="icon-btn" title="Поиск чатов и каналов" onClick={()=>{setTab('chats');setDm(null);setMobileNav(true);document.querySelector('.search-box input')?.focus()}}><Search/></button><button className="icon-btn" title="Настроить оформление" onClick={()=>setSettingsOpen(true)}><Palette/></button><button className="icon-btn" title="Информация о канале" onClick={()=>setNotice(`${community?.name || 'Сообщество'} · ${channel?.name || 'Канал'} · ${community?.channels?.length || 0} каналов. Список участников пока не реализован.`)}><Users/></button></div></header>
         {channel?.type==='voice' ? <div className="chat-empty"><Headphones size={42}/><h2>{channel.name}</h2><p>Голосовой канал пока представлен как интерфейс. Передача аудио ещё не реализована.</p></div> :
-        <><div className="messages" style={{backgroundImage:theme.wallpaper?`linear-gradient(#100c19aa,#100c19aa),url("${theme.wallpaper}")`:undefined}}>
+        <><div className="messages" style={{"--wallpaper":activeChatWallpaper?`url("${activeChatWallpaper}")`:theme.wallpaper?`url("${theme.wallpaper}")`:"none"}}>
           <div className="date-divider"><span>НАЧАЛО ПЕРЕПИСКИ</span></div>
           {messages.map(m=><article className={`message ${m.user===user?'own':''}`} key={m.id}><div className={`avatar ${m.system?'system':''}`}>{m.user.slice(0,1).toUpperCase()}</div><div className="message-body"><div className="message-heading"><strong>{m.user}</strong>{m.system&&<span className="bot-tag">BOT</span>}<time>{new Date(m.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time>{!m.system && (m.userId===userId || community?.myRole==='owner' || (community?.roles?.find(role=>role.id===community.myRole)?.permissions || []).includes('manage_messages')) && <button className="message-delete" title="Удалить сообщение" onClick={()=>deleteChannelMessage(m)}>×</button>}</div><div className="bubble">{m.text}</div></div></article>)}
           <div ref={bottomRef}/></div>
@@ -750,16 +859,26 @@ function App() {
     </div>}
 
     {settingsOpen && <div className="settings-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSettingsOpen(false)}}><section className="settings-modal"><header><div><span className="eyebrow">ПЕРСОНАЛИЗАЦИЯ</span><h2>Настроить Lunex</h2><p>Меняй внешний вид под себя.</p></div><button className="icon-btn" onClick={()=>setSettingsOpen(false)}><X/></button></header>
-      <div className="settings-content">
+      <nav className="settings-tabs" aria-label="Разделы настроек"><button className={settingsTab==='app'?'active':''} onClick={()=>setSettingsTab('app')}><Settings2 size={15}/> Приложение</button><button className={settingsTab==='account'?'active':''} onClick={()=>setSettingsTab('account')}><UserRound size={15}/> Аккаунт</button></nav>
+      {settingsTab === 'app' ? <div className="settings-content">
         <section className="setting-group"><h3><Palette size={17}/> Цвет акцента</h3><div className="swatches">{['#b56bff','#ff73d1','#58c7ff','#6de3a5','#ffb86b','#ff6b7a','#ffffff'].map(c=><button key={c} className={`swatch ${theme.accent===c?'picked':''}`} style={{background:c}} onClick={()=>changeTheme('accent',c)}>{theme.accent===c&&<Check size={16} color="#100c19"/>}</button>)}</div><label className="control-row">Свой цвет <input type="color" value={theme.accent} onChange={e=>changeTheme('accent',e.target.value)}/></label></section>
         <section className="setting-group"><h3><ImageIcon size={17}/> Фон и обои</h3><p>Фото применяется к текущему виду чата. Файл остаётся в браузере.</p><div className="button-row"><button className="secondary" onClick={()=>wallpaperRef.current?.click()}><ImageIcon size={16}/> Выбрать фото</button><button className="secondary" onClick={()=>changeTheme('wallpaper','')}><RotateCcw size={16}/> Убрать фон</button><input ref={wallpaperRef} hidden type="file" accept="image/*" onChange={chooseWallpaper}/></div><label className="slider-label">Прозрачность панелей <b>{theme.transparency}%</b></label><input type="range" min="25" max="100" value={theme.transparency} onChange={e=>changeTheme('transparency',Number(e.target.value))}/><label className="slider-label">Размытие <b>{theme.blur}px</b></label><input type="range" min="0" max="24" value={theme.blur} onChange={e=>changeTheme('blur',Number(e.target.value))}/></section>
         <section className="setting-group"><h3><SlidersHorizontal size={17}/> Сообщения и текст</h3><label className="slider-label">Размер текста <b>{theme.fontSize}px</b></label><input type="range" min="12" max="20" value={theme.fontSize} onChange={e=>changeTheme('fontSize',Number(e.target.value))}/><label className="slider-label">Скругление пузырей <b>{theme.bubbleRadius}px</b></label><input type="range" min="6" max="28" value={theme.bubbleRadius} onChange={e=>changeTheme('bubbleRadius',Number(e.target.value))}/><label className="control-row">Анимации интерфейса <input type="checkbox" checked={theme.animations} onChange={e=>changeTheme('animations',e.target.checked)}/></label></section>
         <section className="setting-group"><h3><Sparkles size={17}/> Темы</h3><div className="button-row"><button className="primary" onClick={exportTheme}><Download size={16}/> Экспорт темы</button><button className="secondary" onClick={()=>fileRef.current?.click()}><Upload size={16}/> Импорт темы</button><input ref={fileRef} hidden type="file" accept="application/json,.json" onChange={importTheme}/></div><button className="text-button" onClick={()=>{setTheme(DEFAULT_THEME);setNotice('Настройки темы сброшены.')}}><RotateCcw size={15}/> Сбросить настройки</button></section>
         <div className="security-note"><ShieldCheck size={18}/><span><strong>Безопасность:</strong> пароли хэшируются, но личные и общественные сообщения пока не имеют сквозного шифрования. Сервер может читать переписки. Не отправляй секретные данные. Прямой эксперимент находится отдельно в /direct.html.</span></div>
-      </div>
-      <footer><span>Настройки сохраняются в этом браузере.</span><button className="primary" onClick={()=>setSettingsOpen(false)}>Готово</button></footer>
+      </div> : <div className="settings-content account-settings">
+        <section className="account-settings-card">
+          <ProfileAvatar src={profile.avatarUrl} name={user} frame={profile.avatarFrame} className="account-settings-avatar"/>
+          <div className="account-settings-info"><strong>{profile.displayName || user}</strong><span>@{profile.username || 'аккаунт Lunex'}</span><p>{profile.statusText || 'Статус не задан'}</p></div>
+        </section>
+        <section className="setting-group"><h3><UserRound size={17}/> Профиль</h3><p>Аватар, рамка, обложка, биография и цвет профиля.</p><button className="primary wide" onClick={openProfileEditor}>Открыть настройки профиля</button></section>
+        <section className="setting-group"><h3><ShieldCheck size={17}/> Сеанс и аккаунт</h3><p>Управление текущей учётной записью Lunex.</p><button className="secondary wide" onClick={logout}>Выйти из аккаунта</button></section>
+      </div>}
+      <footer><span>{settingsTab === 'app' ? 'Параметры интерфейса сохраняются на этом устройстве.' : 'Изменения профиля сохраняются в аккаунте.'}</span><button className="primary" onClick={()=>setSettingsOpen(false)}>Готово</button></footer>
     </section></div>}
 
+    <input ref={chatWallpaperRef} hidden type="file" accept="image/*" onChange={chooseChatWallpaper}/>
+    {folderDialogOpen && <div className="settings-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setFolderDialogOpen(false)}}><form className="small-modal" onSubmit={e=>{e.preventDefault();createChatFolder()}}><button type="button" className="icon-btn close-modal" onClick={()=>setFolderDialogOpen(false)}><X/></button><h2>Новая папка чатов</h2><p>Например: Друзья, Работа, Игры или Семья. Назначай чаты в папку прямо в списке.</p><input autoFocus value={folderName} onChange={e=>setFolderName(e.target.value)} placeholder="Название папки" maxLength="24"/><button className="primary wide" disabled={!folderName.trim()}>Создать папку</button></form></div>}
     {inviteResult && <div className="settings-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setInviteResult(null)}}><section className="small-modal"><button type="button" className="icon-btn close-modal" onClick={()=>setInviteResult(null)}><X/></button><h2>Приглашение в сообщество</h2><p>Передай этот код человеку. Он сможет вступить, пока приглашение действительно.</p><div className="invite-code">{inviteResult.code}</div><button className="primary wide" onClick={()=>{setInviteCode(inviteResult.code);setInviteResult(null);setNotice('Код приглашения оставлен в форме присоединения.')}}>Готово</button></section></div>}
     {joinCommunityOpen && <div className="settings-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setJoinCommunityOpen(false)}}><form className="small-modal" onSubmit={e=>{e.preventDefault();joinCommunityByInvite()}}><button type="button" className="icon-btn close-modal" onClick={()=>setJoinCommunityOpen(false)}><X/></button><h2>Присоединиться</h2><p>Введи код приглашения в сообщество Lunex.</p><input autoFocus value={inviteCode} onChange={e=>setInviteCode(e.target.value)} placeholder="Код приглашения" maxLength="100"/><button className="primary wide" disabled={!inviteCode.trim()}>Вступить</button></form></div>}
     {roleEditorOpen && <div className="settings-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setRoleEditorOpen(false)}}><section className="small-modal members-modal"><button type="button" className="icon-btn close-modal" onClick={()=>setRoleEditorOpen(false)}><X/></button><h2>Права ролей</h2><p>Изменение прав применяется на сервере. Владелец не редактируется.</p>{(community?.roles || []).filter(role=>role.id!=='owner').map(role=><section className="role-editor" key={role.id}><h3>{role.name}</h3>{[{id:'view',label:'Просматривать каналы'},{id:'send',label:'Отправлять сообщения'},{id:'manage_channels',label:'Создавать и изменять каналы'},{id:'manage_members',label:'Управлять участниками'},{id:'manage_community',label:'Создавать приглашения и управлять сообществом'},{id:'manage_messages',label:'Модерировать сообщения'}].map(permission=><label className="permission-row" key={permission.id}><input type="checkbox" checked={(roleDrafts[role.id] || []).includes(permission.id)} onChange={e=>setRoleDrafts(prev=>({...prev,[role.id]:e.target.checked?[...(prev[role.id] || []),permission.id]:(prev[role.id] || []).filter(value=>value!==permission.id)}))}/>{permission.label}</label>)}<button className="primary wide" onClick={()=>saveRolePermissions(role.id)}>Сохранить права «{role.name}»</button></section>)}</section></div>}

@@ -300,3 +300,46 @@ button:disabled{cursor:not-allowed}
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
+
+
+/* Chat organization: personal folders and sorting controls. */
+.section-tools{display:flex;align-items:center;gap:2px}
+.chat-folder-list{display:flex;gap:6px;overflow-x:auto;padding:0 12px 9px;scrollbar-width:thin}
+.chat-folder-list>button,.chat-folder-chip>button:first-child{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid #34283f;border-radius:999px;background:#100d18;color:#b9adc7;padding:7px 10px;font-size:10px}
+.chat-folder-list>button.active,.chat-folder-chip>button.active{background:color-mix(in srgb,var(--accent) 18%,#1a1424);border-color:color-mix(in srgb,var(--accent) 45%,#34283f);color:#f8edff}
+.chat-folder-chip{display:inline-flex;align-items:center;border:1px solid #34283f;border-radius:999px;background:#100d18;overflow:hidden}
+.chat-folder-chip>button:first-child{border:0;background:transparent}
+.chat-folder-chip small{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#332640;color:#d9c8eb;font-size:9px}
+.folder-delete{border:0;background:transparent;color:#81758d;font-size:15px;padding:3px 8px 4px 2px}
+.folder-delete:hover{color:#ff8da0}
+.chat-sort-row{display:flex;align-items:center;justify-content:space-between;padding:0 14px 8px;color:#8f839f;font-size:10px}
+.chat-sort-row select,.dm-folder-select{border:1px solid #34283f;border-radius:8px;background:#100d18;color:#cfc1df;padding:5px 7px;font-size:10px;max-width:118px}
+.dm-list-entry{display:flex;align-items:center;gap:3px;padding-right:10px}
+.dm-list-entry .dm-row{min-width:0;flex:1}
+.dm-folder-select{width:26px;min-width:26px;padding:4px 2px;color:transparent;opacity:.34}
+.dm-list-entry:hover .dm-folder-select,.dm-folder-select:focus{width:96px;color:#cfc1df;opacity:1}
+.dm-folder-select option{color:#f7f2ff;background:#191426}
+
+/* Settings are clearly split into application and account sections. */
+.settings-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px 24px;border-bottom:1px solid #30263d}
+.settings-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:10px;background:transparent;color:#a99fb8;padding:10px;font-size:11px;font-weight:700}
+.settings-tabs button.active{background:color-mix(in srgb,var(--accent) 14%,#191426);border-color:color-mix(in srgb,var(--accent) 32%,transparent);color:#f7eaff}
+.account-settings-card{display:flex;align-items:center;gap:13px;border:1px solid #352841;border-radius:15px;background:#100d18;padding:14px;margin:12px 0}
+.account-settings-avatar{width:58px;height:58px;border-radius:20px;flex-shrink:0}
+.account-settings-info{min-width:0;display:flex;flex-direction:column;gap:5px}
+.account-settings-info strong{font-size:14px}
+.account-settings-info span,.account-settings-info p{margin:0;color:#a99fb8;font-size:11px;overflow-wrap:anywhere}
+
+/* Mobile tabs expose notifications in addition to chats, communities and calls. */
+.mobile-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mobile-tabs button{position:relative}
+.mobile-unread-dot{position:absolute;top:3px;right:13px;width:6px;height:6px;border-radius:50%;background:#ff7893}
+
+/* Distinct chat wallpapers remain local to the selected DM or channel. */
+.header-actions .icon-btn{flex-shrink:0}
+@media(max-width:620px){
+  .settings-tabs{padding:9px 16px}
+  .chat-folder-list{padding-left:12px;padding-right:12px}
+  .chat-sort-row{padding-left:14px;padding-right:14px}
+  .dm-folder-select{width:24px;min-width:24px}
+}
