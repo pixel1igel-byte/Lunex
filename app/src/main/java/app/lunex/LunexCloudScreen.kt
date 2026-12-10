@@ -139,6 +139,7 @@ internal fun LunexCloudScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("LUNEX", fontSize = 18.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                if (!pageLoading && pageError.isBlank()) Text("Мессенджер открыт", modifier = Modifier.testTag("cloud-page-loaded"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (displayName.isNotBlank()) {
                     Text(displayName, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

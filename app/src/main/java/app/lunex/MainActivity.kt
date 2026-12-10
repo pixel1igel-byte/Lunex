@@ -615,11 +615,11 @@ private fun LunexApp() {
                         onValueChange = { serverDraft = it },
                         label = { Text("HTTPS URL") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag("server-url-dialog")
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    TextButton(modifier = Modifier.testTag("server-url-save"), onClick = {
                         val value = serverDraft.trim().trimEnd('/')
                         if (value.startsWith("https://") || value.startsWith("http://")) {
                             server = value

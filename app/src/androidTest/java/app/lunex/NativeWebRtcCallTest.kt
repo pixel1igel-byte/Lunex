@@ -32,6 +32,14 @@ class NativeWebRtcCallTest {
     fun androidCompletesAudioAndVideoCallsWithBrowserPeer() {
         // The production route must open the unified cloud messenger first.
         compose.onNodeWithTag("lunex-webview").assertExists()
+        // Point the WebView at the local test server and wait for the real React UI.
+        compose.onNodeWithTag("web-menu").performClick()
+        compose.onNodeWithText("Адрес сервера").performClick()
+        compose.onNodeWithTag("server-url-dialog").performTextReplacement("http://10.0.2.2:3001")
+        compose.onNodeWithTag("server-url-save").performClick()
+        compose.waitUntil(30000) {
+            compose.onAllNodesWithTag("cloud-page-loaded").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("web-menu").performClick()
         compose.onNodeWithText("Локальный узел").performClick()
         compose.onNodeWithText("К мессенджеру").assertExists().performClick()
