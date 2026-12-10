@@ -589,6 +589,11 @@ function App() {
     if (file.size > 4 * 1024 * 1024) { setNotice('Изображение должно быть меньше 4 МБ.'); return; }
     const reader = new FileReader(); reader.onload = () => changeTheme('wallpaper', reader.result); reader.readAsDataURL(file); e.target.value = '';
   }
+  function persistChatFolders(next) {
+    setChatFolders(next);
+    try { localStorage.setItem('lunex-chat-folders:' + (token || 'guest'), JSON.stringify(next)); }
+    catch { setNotice('Не удалось сохранить папки чатов.'); }
+  }
   function createChatFolder() {
     const name = folderName.trim().slice(0, 24);
     if (!name) return;
@@ -597,21 +602,22 @@ function App() {
       return;
     }
     const folder = { id: 'folder-' + Date.now().toString(36), name, chatIds: [] };
-    setChatFolders(prev => [...prev, folder]);
+    persistChatFolders([...chatFolders, folder]);
     setActiveChatFolder(folder.id);
     setFolderName('');
     setFolderDialogOpen(false);
   }
   function assignChatToFolder(chatId, folderId) {
-    setChatFolders(prev => prev.map(folder => ({
+    const next = chatFolders.map(folder => ({
       ...folder,
       chatIds: folder.id === folderId
         ? [...new Set([...(folder.chatIds || []), chatId])]
         : (folder.chatIds || []).filter(id => id !== chatId)
-    })));
+    }));
+    persistChatFolders(next);
   }
   function deleteChatFolder(folderId) {
-    setChatFolders(prev => prev.filter(folder => folder.id !== folderId));
+    persistChatFolders(chatFolders.filter(folder => folder.id !== folderId));
     if (activeChatFolder === folderId) setActiveChatFolder('all');
   }
   function chooseChatWallpaper(event) {
@@ -733,8 +739,8 @@ function App() {
           <button className={activeChatFolder==='all'?'active':''} onClick={()=>setActiveChatFolder('all')}>Все</button>
           {chatFolders.map(folder=><div className="chat-folder-chip" key={folder.id}><button className={activeChatFolder===folder.id?'active':''} onClick={()=>setActiveChatFolder(folder.id)}>{folder.name}<small>{(folder.chatIds || []).length}</small></button><button className="folder-delete" title={"Удалить папку «" + folder.name + "»"} onClick={()=>deleteChatFolder(folder.id)}>×</button></div>)}
         </div>
-        <div className="chat-sort-row"><span>Сортировка</span><select aria-label="Сортировка чатов" value={chatSort} onChange={e=>setChatSort(e.target.value)}><option value="recent">Сначала новые</option><option value="oldest">Сначала старые</option><option value="name">По имени</option></select></div>
-        {visibleDms.map(c=><div className="dm-list-entry" key={c.id}><button className={"dm-row " + (dm?.id===c.id ? "selected" : "")} onClick={()=>{setDm(c);setActiveChannel('');setMobileNav(false)}}><ProfileAvatar src={c.other?.avatarUrl} name={c.other?.displayName || c.other?.username} frame={c.other?.avatarFrame} /><div className="row-main"><strong>{c.other?.displayName || 'Пользователь'}</strong><span>{c.lastMessage || ('@' + (c.other?.username || ''))}</span></div><small>{c.time ? new Date(c.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''}</small></button><select className="dm-folder-select" aria-label={"Папка чата " + (c.other?.displayName || c.other?.username || '')} value={chatFolders.find(folder=>(folder.chatIds || []).includes(c.id))?.id || ''} onChange={e=>assignChatToFolder(c.id,e.target.value)}><option value="">Без папки</option>{chatFolders.map(folder=><option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></div>)}
+        <div className="chat-sort-row"><span>Сортировка</span><select data-testid="chat-sort-select" aria-label="Сортировка чатов" value={chatSort} onChange={e=>{setChatSort(e.target.value);try{localStorage.setItem('lunex-chat-sort:'+(token||'guest'),e.target.value)}catch{}}}><option value="recent">Сначала новые</option><option value="oldest">Сначала старые</option><option value="name">По имени</option></select></div>
+        {visibleDms.map(c=><div className="dm-list-entry" key={c.id}><button className={"dm-row " + (dm?.id===c.id ? "selected" : "")} onClick={()=>{setDm(c);setActiveChannel('');setMobileNav(false)}}><ProfileAvatar src={c.other?.avatarUrl} name={c.other?.displayName || c.other?.username} frame={c.other?.avatarFrame} /><div className="row-main"><strong>{c.other?.displayName || 'Пользователь'}</strong><span>{c.lastMessage || ('@' + (c.other?.username || ''))}</span></div><small>{c.time ? new Date(c.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''}</small></button><select data-testid="dm-folder-select" className="dm-folder-select" aria-label={"Папка чата " + (c.other?.displayName || c.other?.username || '')} value={chatFolders.find(folder=>(folder.chatIds || []).includes(c.id))?.id || ''} onChange={e=>assignChatToFolder(c.id,e.target.value)}><option value="">Без папки</option>{chatFolders.map(folder=><option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></div>)}
         {visibleDms.length===0 && <div className="folder-empty">{activeChatFolder==="all" ? "Личных чатов пока нет. Нажми «+», чтобы начать переписку." : "В этой папке пока нет чатов. Назначь диалог в неё через меню справа от чата."}</div>}
         <div className="section-heading"><span>СООБЩЕСТВА</span><button className="tiny-icon" onClick={()=>setNewCommunity(true)}><Plus size={15}/></button></div>
         {visibleCommunities.map(c=><div key={c.id} className="community-block"><button className={`community-title ${activeCommunity===c.id?'chosen':''}`} onClick={()=>setActiveCommunity(c.id)}><span className="community-icon">{c.name.slice(0,1).toUpperCase()}</span><span>{c.name}</span><ChevronDown size={14}/></button>{(activeCommunity===c.id || tab==='communities') && <>{(c.categories || []).map(category=><div className="channel-category" key={category.id}><div className="category-heading"><span className="category-label">{category.name}</span>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="category-actions"><button title="Переименовать категорию" onClick={()=>renameCategory(category)}>✎</button><button title="Удалить категорию" onClick={()=>deleteCategory(category)}>×</button></span>}</div>{c.channels.filter(ch=>ch.categoryId===category.id).map(ch=><div className="channel-row-wrap" key={ch.id}><button className={`channel-row ${activeChannel===ch.id?'chosen':''}`} onClick={()=>selectChannel(c,ch)}>{ch.type==='voice'?<Volume2 size={15}/>:<Hash size={15}/>}<span>{ch.name}</span></button>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="channel-actions"><button title="Переименовать канал" onClick={()=>renameChannel(ch)}>✎</button><button title="Удалить канал" onClick={()=>deleteChannel(ch)}>×</button></span>}</div>)}</div>)}{c.channels.filter(ch=>!ch.categoryId || !(c.categories || []).some(category=>category.id===ch.categoryId)).map(ch=><div className="channel-row-wrap" key={ch.id}><button className={`channel-row ${activeChannel===ch.id?'chosen':''}`} onClick={()=>selectChannel(c,ch)}>{ch.type==='voice'?<Volume2 size={15}/>:<Hash size={15}/>}<span>{ch.name}</span></button>{community?.id===c.id && ['owner','admin'].includes(c.myRole) && <span className="channel-actions"><button title="Переименовать канал" onClick={()=>renameChannel(ch)}>✎</button><button title="Удалить канал" onClick={()=>deleteChannel(ch)}>×</button></span>}</div>)}</>}</div>)}

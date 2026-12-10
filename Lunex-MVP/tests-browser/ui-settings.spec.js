@@ -58,12 +58,19 @@ test('mobile account settings, profile editor, chat folders, sorting and per-cha
       await alice.getByRole('button', { name: 'Открыть чат' }).click();
       await expect(alice.locator('.chat-header')).toContainText('Bob UI', { timeout: 15000 });
 
-      await alice.getByRole('button', { name: 'Чаты' }).click();
-      await alice.getByLabel('Сортировка чатов').selectOption('name');
-      await alice.getByLabel('Папка чата Bob UI').selectOption({ label: 'Работа' });
-      await alice.getByRole('button', { name: /Работа/ }).click();
-      await expect(alice.locator('.dm-row')).toContainText('Bob UI');
-      await alice.locator('.dm-row').filter({ hasText: 'Bob UI' }).click();
+      await test.step('Sort the chat list', async () => {
+        await alice.getByRole('button', { name: 'Чаты' }).click();
+        await alice.getByTestId('chat-sort-select').selectOption('name');
+      });
+      await test.step('Assign Bob to the folder and filter by it', async () => {
+        const folderSelect = alice.getByTestId('dm-folder-select');
+        await folderSelect.selectOption({ label: 'Работа' });
+        await expect(folderSelect).not.toHaveValue('');
+        await expect(alice.getByRole('button', { name: /Работа 1/ })).toBeVisible();
+        await alice.getByRole('button', { name: /Работа/ }).click();
+        await expect(alice.locator('.dm-row')).toContainText('Bob UI');
+        await alice.locator('.dm-row').filter({ hasText: 'Bob UI' }).click();
+      });
     });
 
     await test.step('Set an individual wallpaper for this conversation', async () => {
