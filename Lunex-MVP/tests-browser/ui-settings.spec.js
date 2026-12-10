@@ -82,7 +82,7 @@ test('mobile account settings, profile editor, chat folders, sorting and per-cha
       await alice.getByRole('button', { name: 'Чаты' }).click();
       await alice.getByRole('button', { name: /Работа/ }).click();
       await alice.locator('.dm-row').filter({ hasText: 'Bob UI' }).click();
-      await expect(alice.locator('.messages')).toHaveCSS('background-image', /data:image\\/png;base64/);
+      await expect(alice.locator('.messages')).toHaveCSS('background-image', /data:image\/png;base64/);
     });
   } finally {
     await Promise.allSettled([aliceContext.close(), bobContext.close()]);
