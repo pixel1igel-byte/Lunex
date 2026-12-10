@@ -209,7 +209,7 @@ function App() {
         const first = data.communities?.[0]; if (first) { setActiveCommunity(first.id); setActiveChannel(first.channels?.[0]?.id || 'general'); }
         return fetch(`${API}/api/dms`, { headers }).then(r => r.ok ? r.json() : []).then(items => { if (!cancelled) setDms(items); });
       });
-    }).catch(() => { if (!cancelled) { localStorage.removeItem('lunex-token'); setToken(''); setUser(''); setNotice('Сессия завершилась. Войди снова.'); } })
+    }).catch(() => { if (!cancelled) { localStorage.removeItem('lunex-token'); window.LunexAndroid?.logout?.(); setToken(''); setUser(''); setNotice('Сессия завершилась. Войди снова.'); } })
       .finally(() => { if (!cancelled) setAuthLoading(false); });
     const onCommunityChanged = () => {
       fetch(`${API}/api/bootstrap`, { headers }).then(r => r.ok ? r.json() : null).then(data => {

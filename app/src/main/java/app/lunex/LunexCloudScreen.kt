@@ -78,6 +78,7 @@ internal fun LunexCloudScreen(
     val trustedHost = remember(normalizedUrl) { Uri.parse(normalizedUrl).host }
 
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var sessionSeeded by remember(normalizedUrl, accessToken) { mutableStateOf(accessToken.isBlank()) }
     var pageLoading by remember { mutableStateOf(true) }
     var pageError by remember { mutableStateOf("") }
     var canGoBack by remember { mutableStateOf(false) }
@@ -110,12 +111,13 @@ internal fun LunexCloudScreen(
     }
 
     fun syncNativeSession(view: WebView) {
-        if (accessToken.isBlank()) return
+        if (accessToken.isBlank() || sessionSeeded) return
+        sessionSeeded = true
         val safeToken = JSONObject.quote(accessToken)
         val script = """
             (function() {
               const token = $safeToken;
-              if (localStorage.getItem('lunex-token') !== token) {
+              if (!localStorage.getItem('lunex-token')) {
                 localStorage.setItem('lunex-token', token);
                 window.location.reload();
               }
