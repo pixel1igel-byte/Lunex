@@ -765,6 +765,13 @@ function App() {
       </>}
     </main>
 
+    <nav className="mobile-bottom-nav" aria-label="Основная навигация">
+      <button className={tab==='chats'?'active':''} onClick={()=>{setTab('chats');setDm(null);setMobileNav(true)}}><MessageCircle size={19}/><span>Чаты</span></button>
+      <button className={tab==='communities'?'active':''} onClick={()=>{setTab('communities');setDm(null);setMobileNav(false)}}><Users size={19}/><span>Сообщества</span></button>
+      <button className={tab==='calls'?'active':''} onClick={()=>{setTab('calls');setDm(null);setMobileNav(false)}}><Phone size={19}/><span>Звонки</span></button>
+      <button className={tab==='notifications'?'active':''} onClick={()=>{setTab('notifications');setDm(null);setMobileNav(false)}}><Bell size={19}/><span>Уведомления</span>{notifications.some(n=>!n.read)&&<i className="mobile-unread-dot"/>}</button>
+      <button className={settingsOpen?'active':''} onClick={()=>{setSettingsTab('app');setSettingsOpen(true);setMobileNav(false)}}><Settings2 size={19}/><span>Настройки</span></button>
+    </nav>
 
     {viewedProfile && <div className="settings-backdrop profile-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setViewedProfile(null)}}>
       <section className="settings-modal profile-modal profile-view-modal" role="dialog" aria-modal="true" aria-labelledby="viewed-profile-title">
