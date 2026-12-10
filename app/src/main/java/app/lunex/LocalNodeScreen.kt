@@ -318,6 +318,7 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
                             Text(msg.body, color = Color.White, fontSize = 14.sp)
                         }
                     }
+                    }
                     LunexLazyScrollbar(localMessagesListState, Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
