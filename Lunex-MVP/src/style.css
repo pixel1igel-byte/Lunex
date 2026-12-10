@@ -265,3 +265,9 @@ button:disabled{cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){
  .profile-cover.motion-slow-zoom:before,.profile-cover.motion-float:before,.profile-cover.motion-shimmer:after,.motion-sample{animation:none!important}
 }
+
+.profile-link{display:grid;place-items:center;flex-shrink:0;padding:0;border:0;border-radius:50%;background:transparent}
+.profile-link:hover{filter:brightness(1.12)}
+.profile-link:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.profile-view-modal{width:min(100%,680px)}
+@media(max-width:620px){.profile-view-modal{width:100%;max-height:92dvh}}
