@@ -44,7 +44,7 @@ jobs:
         working-directory: Lunex-MVP
         run: |
           npm install --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Build web client for the Android WebView
         working-directory: Lunex-MVP
         run: npm run build
