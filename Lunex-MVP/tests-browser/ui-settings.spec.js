@@ -48,6 +48,8 @@ test('mobile account settings, profile editor, chat folders, sorting and per-cha
       await alice.getByPlaceholder('Название папки').fill('Работа');
       await alice.getByRole('button', { name: 'Создать папку' }).click();
       await expect(alice.getByRole('button', { name: /Работа/ })).toBeVisible();
+      // The new folder is empty; show all chats before creating a conversation to assign.
+      await alice.getByRole('button', { name: 'Все' }).click();
     });
 
     await test.step('Create a direct chat and assign it to the folder', async () => {
@@ -74,9 +76,13 @@ test('mobile account settings, profile editor, chat folders, sorting and per-cha
       await expect(alice.locator('.messages')).toHaveCSS('background-image', /data:image\/png;base64/);
     });
 
-    await test.step('Restore the session after reload', async () => {
+    await test.step('Restore the session, folder and wallpaper after reload', async () => {
       await alice.reload();
       await expect(alice.locator('.profile-footer')).toContainText('Alice UI');
+      await alice.getByRole('button', { name: 'Чаты' }).click();
+      await alice.getByRole('button', { name: /Работа/ }).click();
+      await alice.locator('.dm-row').filter({ hasText: 'Bob UI' }).click();
+      await expect(alice.locator('.messages')).toHaveCSS('background-image', /data:image\\/png;base64/);
     });
   } finally {
     await Promise.allSettled([aliceContext.close(), bobContext.close()]);
