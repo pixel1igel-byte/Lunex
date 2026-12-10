@@ -11,6 +11,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,6 +68,8 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
     var peerEndpoint by remember { mutableStateOf("") }
     var chatDraft by remember { mutableStateOf("") }
     var localMessages by remember { mutableStateOf(emptyList<LocalNodeMessage>()) }
+    val pageScrollState = rememberScrollState()
+    val localMessagesListState = androidx.compose.foundation.lazy.rememberLazyListState()
     var roomFiles by remember { mutableStateOf(emptyList<LocalNodeFile>()) }
     var roomPeers by remember { mutableStateOf(emptyList<LocalRoomPeer>()) }
     var callState by remember { mutableStateOf("idle") }
@@ -142,7 +146,8 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
     }
     val localEndpoints = remember(transport) { transport.localEndpoints() }
     val shownStatus = status.ifBlank { nodeState.status }
-    Column(Modifier.fillMaxSize().background(Color(0xFF0D0B16)).padding(18.dp)) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF0D0B16))) {
+        Column(Modifier.fillMaxWidth().verticalScroll(pageScrollState).padding(18.dp)) {
         Text("LUNEX · LOCAL NODE", color = Color(0xFFB56BFF), fontSize = 22.sp, fontWeight = FontWeight.Black)
         Text("ID узла: " + store.serverId(), color = Color(0xFFAAA0BC), fontSize = 12.sp)
         Text("Порт TCP: 45873", color = Color(0xFFAAA0BC), fontSize = 12.sp)
@@ -226,7 +231,7 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
             }, modifier = Modifier.fillMaxWidth(), enabled = inviteToJoin.isNotBlank()) { Text("Подключиться к приглашению") }
             OutlinedTextField(roomName, { roomName = it }, label = { Text("Название комнаты") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(onClick = { try { selected = store.createRoom(roomName); rooms = store.rooms(); roomName = ""; invite = ""; status = "" } catch (e: Exception) { status = e.message ?: "Ошибка" } }, modifier = Modifier.fillMaxWidth()) { Text("Создать комнату") }
-            LazyColumn(Modifier.weight(1f)) { items(rooms, key = { it.id }) { room ->
+            Column { rooms.forEach { room ->
                 Row(Modifier.fillMaxWidth().clickable { selected = room; invite = ""; localMessages = store.messages(room.id); roomFiles = store.files(room.id) }.padding(8.dp)) {
                     Column(Modifier.weight(1f)) { Text(room.name, color = Color.White); Text("ID: " + room.id, color = Color(0xFFAAA0BC), fontSize = 10.sp) }
                     TextButton(onClick = { try { selected = room; invite = store.createInvite(room.id); transport.syncAll(); status = "" } catch (e: Exception) { status = e.message ?: "Ошибка" } }) { Text("Пригласить") }
@@ -305,13 +310,15 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
                     }
                 }
                 Text("Сообщения комнаты", color = Color.White, fontWeight = FontWeight.Bold)
-                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 220.dp)) {
+                Box(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                    LazyColumn(state = localMessagesListState, modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
                     items(localMessages, key = { it.id }) { msg ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Text(msg.senderName, color = Color(0xFFB56BFF), fontSize = 11.sp)
                             Text(msg.body, color = Color.White, fontSize = 14.sp)
                         }
                     }
+                    LunexLazyScrollbar(localMessagesListState, Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(chatDraft, { chatDraft = it }, label = { Text("Сообщение") }, modifier = Modifier.weight(1f))
@@ -325,6 +332,8 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
             TextButton(onClick = { loggedIn = false; isRegister = false; selected = null; invite = "" }) { Text("Выйти") }
         }
         if (shownStatus.isNotBlank()) Text(shownStatus, color = Color(0xFFFF8D9B), fontSize = 12.sp)
+        }
+        LunexVerticalScrollbar(pageScrollState, Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
     }
     if (loggedIn && callState !in setOf("idle", "ended", "rejected", "failed")) {
         val isIncoming = incomingCall != null

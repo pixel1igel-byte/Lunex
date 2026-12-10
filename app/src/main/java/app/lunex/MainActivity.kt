@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -162,6 +163,7 @@ private fun LunexApp() {
     var activeChannel by remember { mutableStateOf("") }
     var activeChannelName by remember { mutableStateOf("общение") }
     var messages by remember { mutableStateOf(emptyList<ChatMessage>()) }
+    val chatScrollState = rememberLazyListState()
     var dms by remember { mutableStateOf(emptyList<DirectChat>()) }
     var activeDm by remember { mutableStateOf<DirectChat?>(null) }
     var dmUsername by remember { mutableStateOf("") }
@@ -487,7 +489,8 @@ private fun LunexApp() {
                             }, modifier = Modifier.testTag("call-video")) { Icon(Icons.Default.Videocam, "Видеозвонок", tint = Purple) }
                         }
                     }
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(state = chatScrollState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(messages, key = { it.id }) { msg ->
                             val own = msg.user == currentName
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = if (own) Alignment.End else Alignment.Start) {
@@ -498,6 +501,8 @@ private fun LunexApp() {
                                 Text(msg.time.replace("T", " ").take(16), color = Muted, fontSize = 9.sp)
                             }
                         }
+                        }
+                        LunexLazyScrollbar(chatScrollState, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp))
                     }
                     Row(Modifier.fillMaxWidth().background(Panel).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f), placeholder = { Text("Сообщение…") }, singleLine = true)
