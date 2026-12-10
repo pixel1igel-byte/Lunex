@@ -30,9 +30,14 @@ class NativeWebRtcCallTest {
 
     @Test
     fun androidCompletesAudioAndVideoCallsWithBrowserPeer() {
+        // The production route must open the unified cloud messenger first.
+        compose.onNodeWithTag("lunex-webview").assertExists()
         compose.onNodeWithTag("web-menu").performClick()
-    compose.onNodeWithTag("open-native-client").performClick()
-    compose.onNodeWithTag("toggle-register").performClick()
+        compose.onNodeWithText("Локальный узел").performClick()
+        compose.onNodeWithText("К мессенджеру").assertExists().performClick()
+        compose.onNodeWithTag("web-menu").performClick()
+        compose.onNodeWithTag("open-native-client").performClick()
+        compose.onNodeWithTag("toggle-register").performClick()
         compose.onNodeWithTag("server-url").performTextReplacement("http://10.0.2.2:3001")
         compose.onNodeWithTag("auth-username").performTextInput("e2e_android")
         compose.onNodeWithTag("auth-display-name").performTextInput("Android E2E")
