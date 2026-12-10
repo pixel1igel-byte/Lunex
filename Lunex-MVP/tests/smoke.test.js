@@ -344,3 +344,75 @@ test('community membership, invite limits, roles and private channel permissions
   const cannotPromotePeer = await api(member.token, `/api/communities/${community.id}/members/${owner.user.id}`, 'PATCH', { roleId: 'admin' });
   assert.equal(cannotPromotePeer.response.status, 403);
 });
+
+test('profile customization persists public fields and serves animated profile media inline', { timeout: 20000 }, async t => {
+  const { spawn } = await import('node:child_process');
+  const net = await import('node:net');
+  const os = await import('node:os');
+  const { once } = await import('node:events');
+  const fsp = await import('node:fs/promises');
+  const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'lunex-profile-'));
+  const probe = net.createServer();
+  probe.listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const child = spawn(process.execPath, ['server/index.js'], {
+    cwd: root,
+    env: { ...process.env, PORT: String(port), LUNEX_DATA_FILE: path.join(tempDir, 'db.json'), LUNEX_ALLOWED_ORIGINS: '' },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let logs = '';
+  child.stdout.on('data', chunk => { logs += chunk.toString(); });
+  child.stderr.on('data', chunk => { logs += chunk.toString(); });
+  const base = `http://127.0.0.1:${port}`;
+  t.after(async () => {
+    child.kill('SIGTERM');
+    await new Promise(resolve => { if (child.exitCode !== null) resolve(); else child.once('exit', resolve); });
+    await fsp.rm(tempDir, { recursive: true, force: true });
+  });
+  const deadline = Date.now() + 8000;
+  let ready = false;
+  while (Date.now() < deadline) {
+    try { if ((await fetch(base + '/api/health')).ok) { ready = true; break; } } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(ready, true, 'server did not start: ' + logs);
+
+  const registerResponse = await fetch(base + '/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'profile_test', displayName: 'Profile Test', password: 'Lunex-profile-password-2026' })
+  });
+  const account = await registerResponse.json();
+  assert.equal(registerResponse.status, 201, JSON.stringify(account));
+  const auth = { Authorization: `Bearer ${account.token}` };
+  const gif = Buffer.from('R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=', 'base64');
+  const uploadResponse = await fetch(`${base}/api/uploads?scope=profile-avatar&id=${account.user.id}&name=avatar.gif&type=image%2Fgif`, {
+    method: 'POST', headers: { ...auth, 'Content-Type': 'application/octet-stream' }, body: gif
+  });
+  const upload = await uploadResponse.json();
+  assert.equal(uploadResponse.status, 201, JSON.stringify(upload));
+  assert.equal(upload.type, 'image/gif');
+  const patchResponse = await fetch(base + '/api/profile', {
+    method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      displayName: 'Profile Star', bio: 'A little corner of the void.', statusText: 'online',
+      avatarId: upload.id, bannerId: '', avatarFrame: 'neon', bannerMotion: 'float', profileAccent: '#58c7ff'
+    })
+  });
+  const patched = await patchResponse.json();
+  assert.equal(patchResponse.status, 200, JSON.stringify(patched));
+  assert.equal(patched.user.displayName, 'Profile Star');
+  assert.equal(patched.user.avatarFrame, 'neon');
+  assert.equal(patched.user.profileAccent, '#58c7ff');
+  assert.match(patched.user.avatarUrl, new RegExp(upload.id));
+  const meResponse = await fetch(base + '/api/me', { headers: auth });
+  const me = await meResponse.json();
+  assert.equal(me.user.bio, 'A little corner of the void.');
+  assert.equal(me.user.bannerMotion, 'float');
+  const mediaResponse = await fetch(base + patched.user.avatarUrl);
+  assert.equal(mediaResponse.status, 200);
+  assert.match(mediaResponse.headers.get('content-type'), /image\/gif/);
+  assert.match(mediaResponse.headers.get('content-disposition'), /^inline/);
+  assert.deepEqual(Buffer.from(await mediaResponse.arrayBuffer()), gif);
+});

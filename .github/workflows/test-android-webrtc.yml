@@ -1,12 +1,20 @@
 name: Native Android WebRTC end-to-end
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches: [ main, master ]
     paths:
       - 'app/**'
+      - 'Lunex-MVP/**'
+      - '.github/workflows/test-android-webrtc.yml'
+  push:
+    branches: [ main, master, 'feat/**' ]
+    paths:
+      - 'app/**'
+      - 'Lunex-MVP/**'
+      - '.github/workflows/test-android-webrtc.yml'
 concurrency:
-  group: native-webrtc-${{ github.ref }}
+  group: native-webrtc-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -36,7 +44,10 @@ jobs:
         working-directory: Lunex-MVP
         run: |
           npm install --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
+      - name: Build web client for the Android WebView
+        working-directory: Lunex-MVP
+        run: npm run build
       - name: Run Android-to-browser call test on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

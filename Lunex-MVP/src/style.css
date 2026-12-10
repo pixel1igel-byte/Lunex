@@ -160,3 +160,226 @@ button:disabled{cursor:not-allowed}
 .permission-row input,.modal-option input{accent-color:var(--accent)}
 .role-editor .primary{margin-top:8px}
 @media(max-width:520px){.member-row{flex-wrap:wrap}.member-row .row-main{flex-basis:100%}.member-row select{max-width:none;flex:1}}
+
+
+/* Profile studio */
+.rail-avatar-button{border:0;background:transparent;padding:0;border-radius:50%;display:grid;place-items:center}
+.rail-avatar-button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.rail-avatar{position:relative;overflow:visible}
+.profile-footer{gap:7px}
+.profile-open{min-width:0;flex:1;display:flex;align-items:center;gap:9px;padding:0;border:0;background:transparent;text-align:left;border-radius:12px}
+.profile-open:hover .row-main strong{color:var(--accent)}
+.profile-open .row-main{min-width:0}
+.profile-open .row-main span{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar-framed{position:relative;isolation:isolate;overflow:visible}
+.avatar-framed>img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.avatar-framed>span{display:grid;place-items:center;width:100%;height:100%}
+.avatar-framed.frame-aurora:after,.avatar-framed.frame-neon:after,.avatar-framed.frame-gold:after,.avatar-framed.frame-rose:after,.avatar-framed.frame-ice:after{content:"";position:absolute;inset:-3px;border-radius:inherit;pointer-events:none;border:2px solid var(--profile-accent,#b56bff)}
+.avatar-framed.frame-aurora:after{border-color:#b56bff;box-shadow:0 0 8px #b56bff99,0 0 17px #58c7ff77}
+.avatar-framed.frame-neon:after{border-color:#58f6ff;box-shadow:0 0 8px #58f6ff,0 0 17px #a14dff99}
+.avatar-framed.frame-gold:after{border-color:#e8c36c;box-shadow:0 0 8px #e8c36c77}
+.avatar-framed.frame-rose:after{border-color:#ff83c8;box-shadow:0 0 9px #ff83c899}
+.avatar-framed.frame-ice:after{border-color:#a9eaff;box-shadow:0 0 9px #a9eaff99}
+.profile-backdrop{z-index:35}
+.profile-modal{width:min(100%,790px);max-height:min(94dvh,960px)}
+.profile-content{overflow:auto;padding:16px 24px 20px;scrollbar-width:thin}
+.profile-modal>header{align-items:center}
+.profile-preview{overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#100d18;box-shadow:0 12px 35px #0003}
+.profile-cover{height:150px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 75% 15%,color-mix(in srgb,var(--profile-accent) 48%,transparent),transparent 50%),linear-gradient(120deg,#241632,#12101b 54%,#302044)}
+.profile-cover:before{content:"";position:absolute;inset:-8%;background-image:var(--profile-cover),radial-gradient(circle at 25% 35%,color-mix(in srgb,var(--profile-accent) 48%,transparent),transparent 43%),linear-gradient(120deg,#21142f,#100d18 65%,#332044);background-position:center;background-size:cover;opacity:.94}
+.profile-cover:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#05030a12 15%,#0d0915b8 100%)}
+.profile-cover-label{position:absolute;z-index:1;right:17px;bottom:14px;font-size:9px;font-weight:800;letter-spacing:2px;color:#ffffffbb}
+.profile-cover.motion-slow-zoom:before{animation:profile-cover-zoom 17s ease-in-out infinite alternate}
+.profile-cover.motion-float:before{animation:profile-cover-float 13s ease-in-out infinite alternate}
+.profile-cover.motion-shimmer:after{background:linear-gradient(110deg,#05030a10 15%,#ffffff22 48%,#05030a20 72%);background-size:220% 100%;animation:profile-cover-shimmer 7s linear infinite}
+@keyframes profile-cover-zoom{from{transform:scale(1)}to{transform:scale(1.13)}}
+@keyframes profile-cover-float{from{transform:scale(1.06) translate3d(-1.5%,0,0)}to{transform:scale(1.1) translate3d(1.5%,-2%,0)}}
+@keyframes profile-cover-shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+.profile-preview-body{display:flex;align-items:flex-start;gap:17px;padding:0 20px 19px}
+.profile-avatar-frame{width:88px;height:88px;flex-shrink:0;margin-top:-38px;border-radius:28px;border:4px solid #100d18;background:color-mix(in srgb,var(--profile-accent) 25%,#292038);color:#fff;font-size:31px;font-weight:800;box-shadow:0 7px 22px #0006}
+.profile-avatar-frame>img{border-radius:22px}
+.profile-preview-info{min-width:0;padding-top:12px}
+.profile-preview-info>strong{display:block;font-size:17px;line-height:1.3}
+.profile-preview-info>span{display:block;color:#a99fb8;font-size:11px;margin-top:3px}
+.profile-preview-info>p{margin:9px 0 0;color:#d0c4dc;font-size:12px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.profile-tabs{display:flex;gap:7px;border-bottom:1px solid var(--line);margin-top:17px}
+.profile-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);padding:11px 13px 10px;font-size:12px;font-weight:700}
+.profile-tabs button.active{border-bottom-color:var(--accent);color:#fff}
+.profile-settings-section{padding:18px 0;border-bottom:1px solid var(--line)}
+.profile-section-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.profile-section-heading>div{display:flex;flex-direction:column;gap:4px}
+.profile-section-heading strong{font-size:13px}
+.profile-section-heading span{color:var(--muted);font-size:10px}
+.profile-section-heading>svg{color:var(--accent)}
+.profile-field{display:flex;flex-direction:column;gap:7px;margin:12px 0;color:#d7cde2;font-size:11px}
+.profile-field>span{display:flex;justify-content:space-between;align-items:center}
+.profile-field small{color:var(--muted);font-size:10px}
+.profile-field input,.profile-field textarea{width:100%;border:1px solid var(--line);border-radius:11px;background:#100d18;color:#f7f2ff;padding:11px 12px;outline:none;resize:vertical;font:inherit}
+.profile-field input:focus,.profile-field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+.profile-upload-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.profile-upload-card{min-width:0;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 90%,#09060d);padding:12px;display:flex;flex-direction:column;gap:9px}
+.profile-upload-preview{height:95px;border-radius:10px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(135deg,#251735,#100d18)}
+.avatar-upload-preview .profile-avatar-frame{width:66px;height:66px;margin:0;border-width:2px;border-radius:21px}
+.profile-upload-preview.banner-upload-preview{position:relative;background-image:var(--profile-cover),linear-gradient(120deg,#261837,#0d0a14);background-size:cover;background-position:center}
+.banner-upload-preview>span{position:relative;z-index:1;color:#fff;font-size:10px;font-weight:700;text-shadow:0 2px 6px #000}
+.profile-upload-card>div:nth-child(2){display:flex;flex-direction:column;gap:4px}
+.profile-upload-card>div:nth-child(2)>strong{font-size:12px}
+.profile-upload-card>div:nth-child(2)>span{color:var(--muted);font-size:10px;line-height:1.4}
+.profile-upload-card .button-row{align-items:center;gap:6px;margin-top:auto}
+.profile-upload-card .secondary{padding:8px 10px;font-size:10px}
+.profile-upload-card .text-button{margin:0;padding:7px;font-size:10px}
+.profile-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.profile-choice{min-width:0;display:flex;align-items:center;flex-direction:column;gap:6px;padding:12px 7px;border-radius:13px;border:1px solid var(--line);background:#100d18;color:#f5efff}
+.profile-choice.selected,.profile-motion-choice.selected{border-color:var(--profile-accent,var(--accent));background:color-mix(in srgb,var(--profile-accent,var(--accent)) 10%,#100d18);box-shadow:0 0 0 1px color-mix(in srgb,var(--profile-accent,var(--accent)) 23%,transparent)}
+.profile-choice-avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#2c2039;color:#fff;font-size:15px;font-weight:800}
+.profile-choice-avatar>img{border-radius:50%}
+.profile-choice strong{font-size:10px}
+.profile-choice>span:last-child{font-size:9px;color:var(--muted);text-align:center}
+.profile-motion-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.profile-motion-choice{min-width:0;display:flex;flex-direction:column;gap:6px;text-align:left;border:1px solid var(--line);border-radius:12px;background:#100d18;padding:8px;color:#f5efff}
+.profile-motion-choice strong{font-size:10px}
+.profile-motion-choice small{font-size:9px;color:var(--muted)}
+.motion-sample{height:43px;display:block;position:relative;overflow:hidden;border-radius:8px;background:radial-gradient(ellipse at 70% 20%,#b56bff99,transparent 58%),linear-gradient(110deg,#2c1c3e,#12101d 70%)}
+.motion-sample.motion-slow-zoom{animation:profile-cover-zoom 8s ease-in-out infinite alternate}
+.motion-sample.motion-float{animation:profile-cover-float 7s ease-in-out infinite alternate}
+.motion-sample.motion-shimmer:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 25%,#ffffff55 50%,transparent 75%);background-size:220% 100%;animation:profile-cover-shimmer 3.5s linear infinite}
+.profile-color-row{display:flex;align-items:center;justify-content:space-between;color:#d7cde2;font-size:11px;margin-top:15px}
+.profile-color-row input{width:48px;height:32px;border:1px solid var(--line);border-radius:8px;background:#100d18;padding:3px}
+.profile-modal>footer{flex-wrap:wrap}
+.profile-modal>footer .button-row{gap:8px}
+@media(max-width:620px){
+ .profile-modal{width:100%;max-height:96dvh;border-radius:20px 20px 0 0}
+ .profile-content{padding:12px 16px 16px}
+ .profile-cover{height:120px}
+ .profile-preview-body{padding:0 13px 15px;gap:12px}
+ .profile-avatar-frame{width:72px;height:72px;margin-top:-30px;border-radius:23px}
+ .profile-avatar-frame>img{border-radius:17px}
+ .profile-preview-info>strong{font-size:15px}
+ .profile-upload-grid{grid-template-columns:1fr}
+ .profile-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .profile-motion-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .profile-modal>footer{align-items:stretch}
+ .profile-modal>footer .button-row{width:100%}
+ .profile-modal>footer .button-row button{flex:1}
+}
+@media(prefers-reduced-motion:reduce){
+ .profile-cover.motion-slow-zoom:before,.profile-cover.motion-float:before,.profile-cover.motion-shimmer:after,.motion-sample{animation:none!important}
+}
+
+.profile-link{display:grid;place-items:center;flex-shrink:0;padding:0;border:0;border-radius:50%;background:transparent}
+.profile-link:hover{filter:brightness(1.12)}
+.profile-link:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.profile-view-modal{width:min(100%,680px)}
+@media(max-width:620px){.profile-view-modal{width:100%;max-height:92dvh}}
+
+
+/* Unified scroll behavior: only overflowing panels show a slim, draggable scrollbar. */
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane) {
+  scrollbar-width: thin;
+  scrollbar-color: #b56bff #21192d;
+  overscroll-behavior-y: contain;
+}
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane)::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane)::-webkit-scrollbar-track {
+  background: #21192d;
+  border-radius: 999px;
+}
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane)::-webkit-scrollbar-thumb {
+  background: #b56bff;
+  border: 1px solid #21192d;
+  border-radius: 999px;
+}
+:where(.sidebar,.messages,.settings-content,.profile-content,.directory-page,.members-modal,.call-card,.empty-pane)::-webkit-scrollbar-thumb:hover {
+  background: #ca91ff;
+}
+.sidebar {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+
+/* Chat organization: personal folders and sorting controls. */
+.section-tools{display:flex;align-items:center;gap:2px}
+.chat-folder-list{display:flex;gap:6px;overflow-x:auto;padding:0 12px 9px;scrollbar-width:thin}
+.chat-folder-list>button,.chat-folder-chip>button:first-child{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid #34283f;border-radius:999px;background:#100d18;color:#b9adc7;padding:7px 10px;font-size:10px}
+.chat-folder-list>button.active,.chat-folder-chip>button.active{background:color-mix(in srgb,var(--accent) 18%,#1a1424);border-color:color-mix(in srgb,var(--accent) 45%,#34283f);color:#f8edff}
+.chat-folder-chip{display:inline-flex;align-items:center;border:1px solid #34283f;border-radius:999px;background:#100d18;overflow:hidden}
+.chat-folder-chip>button:first-child{border:0;background:transparent}
+.chat-folder-chip small{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#332640;color:#d9c8eb;font-size:9px}
+.folder-delete{border:0;background:transparent;color:#81758d;font-size:15px;padding:3px 8px 4px 2px}
+.folder-delete:hover{color:#ff8da0}
+.chat-sort-row{display:flex;align-items:center;justify-content:space-between;padding:0 14px 8px;color:#8f839f;font-size:10px}
+.chat-sort-row select,.dm-folder-select{border:1px solid #34283f;border-radius:8px;background:#100d18;color:#cfc1df;padding:5px 7px;font-size:10px;max-width:118px}
+.dm-list-entry{display:flex;align-items:center;gap:3px;padding-right:10px}
+.dm-list-entry .dm-row{min-width:0;flex:1}
+.dm-folder-select{width:26px;min-width:26px;padding:4px 2px;color:transparent;opacity:.34}
+.dm-list-entry:hover .dm-folder-select,.dm-folder-select:focus{width:96px;color:#cfc1df;opacity:1}
+.dm-folder-select option{color:#f7f2ff;background:#191426}
+
+/* Settings are clearly split into application and account sections. */
+.settings-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px 24px;border-bottom:1px solid #30263d}
+.settings-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:10px;background:transparent;color:#a99fb8;padding:10px;font-size:11px;font-weight:700}
+.settings-tabs button.active{background:color-mix(in srgb,var(--accent) 14%,#191426);border-color:color-mix(in srgb,var(--accent) 32%,transparent);color:#f7eaff}
+.account-settings-card{display:flex;align-items:center;gap:13px;border:1px solid #352841;border-radius:15px;background:#100d18;padding:14px;margin:12px 0}
+.account-settings-avatar{width:58px;height:58px;border-radius:20px;flex-shrink:0}
+.account-settings-info{min-width:0;display:flex;flex-direction:column;gap:5px}
+.account-settings-info strong{font-size:14px}
+.account-settings-info span,.account-settings-info p{margin:0;color:#a99fb8;font-size:11px;overflow-wrap:anywhere}
+
+/* Mobile tabs expose notifications in addition to chats, communities and calls. */
+.mobile-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mobile-tabs button{position:relative}
+.mobile-unread-dot{position:absolute;top:3px;right:13px;width:6px;height:6px;border-radius:50%;background:#ff7893}
+
+/* Distinct chat wallpapers remain local to the selected DM or channel. */
+.header-actions .icon-btn{flex-shrink:0}
+@media(max-width:620px){
+  .settings-tabs{padding:9px 16px}
+  .chat-folder-list{padding-left:12px;padding-right:12px}
+  .chat-sort-row{padding-left:14px;padding-right:14px}
+  .dm-folder-select{width:24px;min-width:24px}
+}
+
+
+/* Always-visible bottom navigation on phones, while chat selection remains in the drawer. */
+.mobile-bottom-nav{display:none}
+@media(max-width:620px){
+  .mobile-bottom-nav{
+    position:fixed;left:0;right:0;bottom:0;z-index:24;
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    min-height:62px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));
+    border-top:1px solid #30263d;background:rgba(15,11,22,.96);
+    backdrop-filter:blur(18px);
+  }
+  .mobile-bottom-nav button{
+    position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;
+    min-width:0;border:0;border-radius:10px;background:transparent;color:#a99fb8;font-size:9px;
+  }
+  .mobile-bottom-nav button.active{background:color-mix(in srgb,var(--accent) 15%,#171220);color:var(--accent)}
+  .mobile-bottom-nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mobile-bottom-nav .mobile-unread-dot{top:4px;right:calc(50% - 17px)}
+  .main-pane{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
+  .mobile-tabs{display:none!important}
+}
+
+/* Touch-friendly folder assignment and correct modal/navigation layering. */
+.dm-folder-select{width:88px;min-width:88px;padding:5px 6px;color:#cfc1df;opacity:.78}
+.dm-list-entry:hover .dm-folder-select,.dm-folder-select:focus{width:96px;opacity:1}
+.folder-empty{margin:8px 13px 15px;padding:12px;border:1px dashed #3b2d4c;border-radius:11px;color:#8f839f;font-size:10px;line-height:1.45}
+@media(max-width:620px){
+  .mobile-bottom-nav{z-index:15}
+  .mobile-bottom-nav.menu-open{display:none}
+  .dm-folder-select{width:82px;min-width:82px;opacity:.82;color:#cfc1df}
+}
+
+@media(max-width:620px){
+  .header-actions .icon-btn.chat-wallpaper-btn{display:inline-grid}
+}
+
+/* Modal surfaces must sit above the fixed mobile tab bar. */
+.settings-backdrop{z-index:45}
+.settings-backdrop.profile-backdrop{z-index:46}
