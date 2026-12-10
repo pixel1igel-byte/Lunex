@@ -158,7 +158,9 @@ private fun LunexApp() {
     var displayName by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var register by remember { mutableStateOf(false) }
-    var localMode by remember { mutableStateOf(true) }
+    var localMode by remember { mutableStateOf(false) }
+    var webClientMode by remember { mutableStateOf(true) }
+    var showServerDialog by remember { mutableStateOf(false) }
     var currentName by remember { mutableStateOf("") }
     var communities by remember { mutableStateOf(emptyList<Community>()) }
     var activeCommunity by remember { mutableStateOf("") }
@@ -202,8 +204,8 @@ private fun LunexApp() {
         }
         if (needed.isEmpty()) action() else { pendingCallAction = action; permissionLauncher.launch(needed.toTypedArray()) }
     }
-    val callManager = remember(context, token, iceServers) {
-        if (token.isBlank()) null else AndroidCallManager(context, iceServers,
+    val callManager = remember(context, token, iceServers, webClientMode) {
+        if (token.isBlank() || webClientMode) null else AndroidCallManager(context, iceServers,
             onIncoming = { event -> android.os.Handler(android.os.Looper.getMainLooper()).post { incomingCall = event; callMode = event.optString("mode", "audio") } },
             onState = { state -> android.os.Handler(android.os.Looper.getMainLooper()).post {
                 callState = if (state in setOf("ended", "rejected", "failed")) "idle" else state
@@ -341,8 +343,8 @@ private fun LunexApp() {
         messages = loaded.ifEmpty { outbox.history("dm", chat.id).map { ChatMessage(it.id, it.user, it.text, it.time, it.userId) } }.takeLast(500)
     }
 
-    LaunchedEffect(Unit) {
-        if (token.isNotBlank()) {
+    LaunchedEffect(webClientMode) {
+        if (token.isNotBlank() && !webClientMode) {
             loading = true
             try {
                 val me = request(server, "/api/me", token = token)
@@ -368,7 +370,27 @@ private fun LunexApp() {
     MaterialTheme(colorScheme = darkColorScheme(primary = Purple, secondary = Color(0xFFFF73D1), background = Night, surface = Panel, onBackground = White, onSurface = White)) {
         Surface(Modifier.fillMaxSize(), color = Night) {
             if (localMode) {
-                LocalNodeScreen(onSwitchToCloud = { localMode = false })
+                LocalNodeScreen(onSwitchToCloud = { localMode = false; webClientMode = true })
+            } else if (webClientMode) {
+                LunexCloudScreen(
+                    serverUrl = server,
+                    accessToken = token,
+                    displayName = currentName,
+                    onOpenLocalNode = { localMode = true },
+                    onOpenNativeClient = { webClientMode = false },
+                    onChangeServer = { showServerDialog = true },
+                    onTokenChanged = { newToken, newName ->
+                        token = newToken
+                        if (newName.isNotBlank()) currentName = newName
+                        prefs.edit().putString("token", newToken).apply()
+                    },
+                    onLogout = {
+                        token = ""
+                        currentName = ""
+                        prefs.edit().remove("token").apply()
+                        disconnect()
+                    }
+                )
             } else if (token.isBlank()) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(authScrollState).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -404,7 +426,7 @@ private fun LunexApp() {
                                 }
                                 communities.firstOrNull()?.let { c -> activeCommunity = c.id; c.channels.firstOrNull { it.type == "text" }?.let { activeChannel = it.id; activeChannelName = it.name; refreshChannel(it.id, token) } }
                                 dms = loadDms(base, token)
-                                connectSocket(token); password = ""
+                                connectSocket(token); password = ""; webClientMode = false
                             } catch (e: Exception) { notice = e.message ?: "Сервер недоступен" }
                             finally { loading = false }
                         }
@@ -437,7 +459,7 @@ private fun LunexApp() {
                                 if (activeDm != null) refreshDm(activeDm!!, token) else if (activeChannel.isNotBlank()) refreshChannel(activeChannel, token)
                             } catch(e:Exception) { notice=e.message ?: "Ошибка обновления" } finally { loading=false }
                         } }) { Icon(Icons.Default.Refresh, "Обновить", tint = Purple) }
-                        TextButton(onClick = { scope.launch { runCatching { request(server, "/api/auth/logout", "POST", token) }; disconnect(); token=""; prefs.edit().remove("token").apply(); messages= emptyList(); dms= emptyList(); activeDm=null } }) { Text("Выйти") }
+                        TextButton(onClick = { scope.launch { runCatching { request(server, "/api/auth/logout", "POST", token) }; disconnect(); token=""; prefs.edit().remove("token").apply(); messages= emptyList(); dms= emptyList(); activeDm=null; webClientMode=true } }) { Text("Выйти") }
                     }
                     if (notice.isNotBlank()) Text(notice, color = Color(0xFFFF8D9B), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), fontSize = 12.sp)
                     LazyRow(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -581,6 +603,35 @@ private fun LunexApp() {
                     }
                 )
             }
+        }
+        if (showServerDialog) {
+            var serverDraft by remember(server) { mutableStateOf(server) }
+            AlertDialog(
+                onDismissRequest = { showServerDialog = false },
+                title = { Text("Адрес сервера Lunex") },
+                text = {
+                    OutlinedTextField(
+                        value = serverDraft,
+                        onValueChange = { serverDraft = it },
+                        label = { Text("HTTPS URL") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val value = serverDraft.trim().trimEnd('/')
+                        if (value.startsWith("https://") || value.startsWith("http://")) {
+                            server = value
+                            prefs.edit().putString("server", value).apply()
+                            showServerDialog = false
+                        } else {
+                            notice = "Адрес должен начинаться с https:// или http://"
+                        }
+                    }) { Text("Сохранить") }
+                },
+                dismissButton = { TextButton(onClick = { showServerDialog = false }) { Text("Отмена") } }
+            )
         }
     }
 }

@@ -505,14 +505,14 @@ function App() {
       const response = await fetch(`${API}/api/auth/${authMode}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await response.json();
       if (!response.ok) { setNotice(data.error || 'Не удалось войти.'); return; }
-      localStorage.setItem('lunex-token', data.token); setToken(data.token); setUser(data.user.displayName); setUserId(data.user.id); setProfile({ ...DEFAULT_PROFILE, ...data.user });
+      localStorage.setItem('lunex-token', data.token); window.LunexAndroid?.updateSession?.(data.token, data.user.displayName || ''); setToken(data.token); setUser(data.user.displayName); setUserId(data.user.id); setProfile({ ...DEFAULT_PROFILE, ...data.user });
       setAuthPassword(''); setAuthLoading(false);
     } catch { setNotice('Сервер недоступен. Запусти Lunex на хостинге или компьютере.'); }
   }
   async function logout() {
     closeCall(true);
     try { await fetch(`${API}/api/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); } catch {}
-    socket.disconnect(); localStorage.removeItem('lunex-token'); setToken(''); setUser(''); setUserId(''); setProfile(DEFAULT_PROFILE); setProfileDraft(DEFAULT_PROFILE); setProfileOpen(false); setCommunities([]); setMessages([]); setActiveChannel('');
+    socket.disconnect(); localStorage.removeItem('lunex-token'); window.LunexAndroid?.logout?.(); setToken(''); setUser(''); setUserId(''); setProfile(DEFAULT_PROFILE); setProfileDraft(DEFAULT_PROFILE); setProfileOpen(false); setCommunities([]); setMessages([]); setActiveChannel('');
   }
   function changeTheme(key, value) { setTheme(prev => ({...prev, [key]: value})); }
   function exportTheme() {

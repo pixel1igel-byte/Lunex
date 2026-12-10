@@ -1,5 +1,6 @@
 package app.lunex
 
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.ClipboardManager
 import android.content.ClipData
@@ -49,6 +50,7 @@ import org.webrtc.VideoTrack
 
 @Composable
 internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
+    BackHandler(onBack = onSwitchToCloud)
     val context = LocalContext.current
     val store = remember { LocalNodeRuntime.store(context) }
     val scope = rememberCoroutineScope()
@@ -148,7 +150,10 @@ internal fun LocalNodeScreen(onSwitchToCloud: () -> Unit) {
     val shownStatus = status.ifBlank { nodeState.status }
     Box(Modifier.fillMaxSize().background(Color(0xFF0D0B16))) {
         Column(Modifier.fillMaxWidth().verticalScroll(pageScrollState).padding(18.dp)) {
-        Text("LUNEX · LOCAL NODE", color = Color(0xFFB56BFF), fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("LUNEX · LOCAL NODE", color = Color(0xFFB56BFF), fontSize = 22.sp, fontWeight = FontWeight.Black)
+            TextButton(onClick = onSwitchToCloud) { Text("К мессенджеру") }
+        }
         Text("ID узла: " + store.serverId(), color = Color(0xFFAAA0BC), fontSize = 12.sp)
         Text("Порт TCP: 45873", color = Color(0xFFAAA0BC), fontSize = 12.sp)
         Text("Адреса этого телефона:", color = Color(0xFFAAA0BC), fontSize = 12.sp)
