@@ -14,7 +14,7 @@ on:
       - 'Lunex-MVP/**'
       - '.github/workflows/test-android-webrtc.yml'
 concurrency:
-  group: native-webrtc-${{ github.ref }}
+  group: native-webrtc-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 permissions:
   contents: read

@@ -19,7 +19,7 @@ on:
       - 'gradle.properties'
       - '.github/workflows/build-apk.yml'
 concurrency:
-  group: lunex-apk-${{ github.ref }}
+  group: lunex-apk-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 permissions:
   contents: read
